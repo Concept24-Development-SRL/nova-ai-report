@@ -1,0 +1,226 @@
+<template>
+    <div class="space-y-6">
+        <!-- Loading -->
+        <div v-if="loading" class="text-gray-500 py-8 text-center">Loading...</div>
+
+        <!-- Error -->
+        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 text-red-700 dark:text-red-400 text-sm">
+            {{ error }}
+        </div>
+
+        <!-- Data -->
+        <template v-else>
+            <!-- KPI Cards Grid -->
+            <div class="kpi-grid">
+                <KpiCard
+                    label="Product Views"
+                    :value="kpi('total_views')"
+                    :previous="prev('total_views')"
+                    icon="fas fa-eye"
+                />
+                <KpiCard
+                    label="Add to Cart"
+                    :value="kpi('total_add_to_carts')"
+                    :previous="prev('total_add_to_carts')"
+                    icon="fas fa-cart-plus"
+                />
+                <KpiCard
+                    label="Purchases"
+                    :value="kpi('total_purchases')"
+                    :previous="prev('total_purchases')"
+                    icon="fas fa-bag-shopping"
+                />
+                <KpiCard
+                    label="Revenue"
+                    :value="kpi('total_revenue')"
+                    :previous="prev('total_revenue')"
+                    format="currency"
+                    icon="fas fa-coins"
+                />
+                <KpiCard
+                    label="Avg. Conversion Rate"
+                    :value="kpi('avg_conversion_rate')"
+                    :previous="prev('avg_conversion_rate')"
+                    format="percent"
+                    icon="fas fa-percent"
+                />
+            </div>
+
+            <!-- Product tables (tab switcher) -->
+            <Card class="p-5">
+                <!-- Tab buttons -->
+                <div class="flex flex-wrap gap-2 mb-5 border-b border-gray-200 dark:border-gray-700 pb-3">
+                    <button
+                        v-for="tab in productTabs"
+                        :key="tab.key"
+                        type="button"
+                        class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors focus:outline-none"
+                        :class="activeProductTab === tab.key
+                            ? 'bg-primary-500 text-white dark:bg-primary-600'
+                            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'"
+                        @click="activeProductTab = tab.key"
+                    >
+                        {{ tab.label }}
+                    </button>
+                </div>
+
+                <!-- Table -->
+                <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                                <th class="text-left px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide w-16">
+                                    ID
+                                </th>
+                                <th class="text-left px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
+                                    Product Name
+                                </th>
+                                <th class="text-right px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
+                                    Views
+                                </th>
+                                <th class="text-right px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
+                                    ATC
+                                </th>
+                                <th class="text-right px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
+                                    Purchases
+                                </th>
+                                <th class="text-right px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
+                                    Revenue
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="(product, index) in activeProductRows"
+                                :key="product.product_id ?? index"
+                                class="border-b border-gray-100 dark:border-gray-700/60 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors"
+                            >
+                                <td class="px-4 py-2.5 text-gray-500 dark:text-gray-400 tabular-nums text-xs">
+                                    {{ product.product_id ?? '—' }}
+                                </td>
+                                <td class="px-4 py-2.5 text-gray-800 dark:text-gray-200 font-medium max-w-xs truncate">
+                                    {{ product.product_name ?? '—' }}
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">
+                                    {{ formatNumber(product.views) }}
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">
+                                    {{ formatNumber(product.add_to_carts) }}
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">
+                                    {{ formatNumber(product.purchases) }}
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-gray-900 dark:text-gray-100 font-semibold">
+                                    {{ formatCurrency(product.revenue) }}
+                                </td>
+                            </tr>
+
+                            <tr v-if="!activeProductRows.length">
+                                <td colspan="6" class="px-4 py-6 text-center text-gray-400 dark:text-gray-500 text-sm italic">
+                                    No data available
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </Card>
+        </template>
+    </div>
+</template>
+
+<script setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import axios from 'axios'
+import KpiCard from '../KpiCard.vue'
+import { formatValue } from '../../utils/format.js'
+
+const props = defineProps({
+    dateRange: {
+        type: Object,
+        required: true,
+    },
+})
+
+// ─── State ────────────────────────────────────────────────────────────────────
+
+const loading        = ref(false)
+const error          = ref(null)
+const data           = ref(null)
+const activeProductTab = ref('top_viewed')
+
+// ─── Product tab definitions ──────────────────────────────────────────────────
+
+const productTabs = [
+    { key: 'top_viewed',     label: 'Top Viewed' },
+    { key: 'top_revenue',    label: 'Top Revenue' },
+    { key: 'top_wishlisted', label: 'Top Wishlisted' },
+    { key: 'low_performers', label: 'Low Performers' },
+]
+
+// ─── Derived ──────────────────────────────────────────────────────────────────
+
+function kpi(key) {
+    const v = data.value?.kpis?.[key]
+    if (v === null || v === undefined) {
+        return 0
+    }
+    if (typeof v === 'object') {
+        return v.current ?? 0
+    }
+    return v
+}
+
+function prev(key) {
+    const v = data.value?.kpis?.[key]
+    if (v && typeof v === 'object') {
+        return v.previous ?? null
+    }
+    return null
+}
+
+const activeProductRows = computed(() => {
+    return data.value?.[activeProductTab.value] ?? []
+})
+
+// ─── Formatting helpers ───────────────────────────────────────────────────────
+
+function formatNumber(value) {
+    return formatValue(value, 'number')
+}
+
+function formatCurrency(value) {
+    return formatValue(value, 'currency')
+}
+
+// ─── Fetch ────────────────────────────────────────────────────────────────────
+
+async function fetchData() {
+    loading.value = true
+    error.value   = null
+
+    const params = {
+        date_from:    props.dateRange.from,
+        date_to:      props.dateRange.to,
+        compare_from: props.dateRange.compareFrom,
+        compare_to:   props.dateRange.compareTo,
+    }
+
+    try {
+        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
+
+        const response = await client.get('/nova-vendor/nova-ai-report/products', { params })
+        data.value = response.data ?? {}
+    } catch (e) {
+        error.value = e?.response?.data?.message ?? e.message ?? 'Unknown error'
+        data.value  = null
+    } finally {
+        loading.value = false
+    }
+}
+
+// ─── Lifecycle ────────────────────────────────────────────────────────────────
+
+onMounted(fetchData)
+
+watch(() => props.dateRange, fetchData, { deep: true })
+</script>
