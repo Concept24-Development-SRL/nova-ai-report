@@ -26,10 +26,10 @@ class BiAgentOrchestrator
      */
     public function run(Conversation $conversation, ?array $dateRange, Closure $emit): void
     {
-        $startedAt     = microtime(true);
-        $tier          = $conversation->model_tier;
-        $model         = $conversation->model ?: config("nova-ai-report.models.{$tier}");
-        $timeout       = (int) config("nova-ai-report.timeouts.{$tier}", 60);
+        $startedAt = microtime(true);
+        $model     = $conversation->model ?: config("nova-ai-report.models.{$conversation->model_tier}");
+        $tier      = $this->resolveTierForModel($model, $conversation->model_tier);
+        $timeout   = (int) config("nova-ai-report.timeouts.{$tier}", 60);
         $maxIterations = (int) config('nova-ai-report.max_tool_iterations', 5);
 
         $messages = $this->buildInitialMessages($conversation, $dateRange);
@@ -417,5 +417,17 @@ class BiAgentOrchestrator
     {
         $reason    = $data['reason'];
         $toolCalls = $data['tool_calls'] ?? [];
+    }
+
+    private function resolveTierForModel(string $modelId, ?string $storedTier): string
+    {
+        $models = (array) config('nova-ai-report.available_models', []);
+        foreach ($models as $m) {
+            if (($m['id'] ?? '') === $modelId) {
+                return $m['tier'] ?? $storedTier ?? 'primary';
+            }
+        }
+
+        return $storedTier ?? 'primary';
     }
 }
