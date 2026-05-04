@@ -441,13 +441,20 @@ function stopTab(tab) {
     }
 }
 
+function activityTimeoutMs(tab) {
+    const meta = availableModels.value.find(m => m.id === tab.modelId)
+    if (meta?.speed === 'reasoning') return 180000
+    if (meta?.speed === 'balanced')  return 120000
+    return 60000
+}
+
 function resetActivityTimer(tab) {
     if (tab.activityTimer) clearTimeout(tab.activityTimer)
     tab.activityTimer = setTimeout(() => {
         if (!tab.streaming) return
         tab._timeoutFired = true
         abortTab(tab)
-    }, 30000)
+    }, activityTimeoutMs(tab))
 }
 
 // ─── Streaming / send ─────────────────────────────────────────────────────────
@@ -510,7 +517,8 @@ async function onSend(tab, { text, model: pickedModel }) {
             console.error('SSE error', e)
             pendingErrorMsg = `Eroare conexiune: ${e.message}`
         } else if (tab._timeoutFired) {
-            pendingErrorMsg = 'Timeout: niciun răspuns în 30 de secunde. Încearcă din nou sau alege un alt model.'
+            const secs = Math.round(activityTimeoutMs(tab) / 1000)
+            pendingErrorMsg = `Timeout: niciun răspuns în ${secs} de secunde. Încearcă din nou sau alege un alt model.`
         }
     } finally {
         if (tab.activityTimer) { clearTimeout(tab.activityTimer); tab.activityTimer = null }
