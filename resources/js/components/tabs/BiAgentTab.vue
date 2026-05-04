@@ -445,12 +445,8 @@ function resetActivityTimer(tab) {
     if (tab.activityTimer) clearTimeout(tab.activityTimer)
     tab.activityTimer = setTimeout(() => {
         if (!tab.streaming) return
+        tab._timeoutFired = true
         abortTab(tab)
-        tab.messages.push({
-            tempId: 'timeout'+Date.now(),
-            role:   'assistant',
-            content: '⚠ Timeout: niciun răspuns în 30 de secunde. Încearcă din nou sau alege un alt model.',
-        })
     }, 30000)
 }
 
@@ -474,6 +470,10 @@ async function onSend(tab, { text, model: pickedModel }) {
 
     tab.abortCtrl = new AbortController()
     resetActivityTimer(tab)
+
+    // Track error/timeout messages that are NOT persisted to DB so we can
+    // re-add them after loadTabMessages clears the local messages array.
+    let pendingErrorMsg = null
 
     try {
         const r = await fetch(`${API}/chat`, {
@@ -500,16 +500,21 @@ async function onSend(tab, { text, model: pickedModel }) {
             while ((idx = buffer.indexOf('\n\n')) !== -1) {
                 const block = buffer.slice(0, idx)
                 buffer = buffer.slice(idx + 2)
-                handleEvent(tab, parseEventBlock(block))
+                const parsed = parseEventBlock(block)
+                if (parsed.event === 'error') pendingErrorMsg = parsed.data.message
+                handleEvent(tab, parsed)
             }
         }
     } catch (e) {
         if (e.name !== 'AbortError') {
             console.error('SSE error', e)
-            tab.messages.push({ tempId: 'err'+Date.now(), role: 'assistant', content: `⚠ Eroare conexiune: ${e.message}` })
+            pendingErrorMsg = `Eroare conexiune: ${e.message}`
+        } else if (tab._timeoutFired) {
+            pendingErrorMsg = 'Timeout: niciun răspuns în 30 de secunde. Încearcă din nou sau alege un alt model.'
         }
     } finally {
         if (tab.activityTimer) { clearTimeout(tab.activityTimer); tab.activityTimer = null }
+        tab._timeoutFired = false
         tab.abortCtrl = null
         tab.streaming = false
         tab.finished  = activeKey.value !== tab.key
@@ -528,6 +533,11 @@ async function onSend(tab, { text, model: pickedModel }) {
             const c = conversations.value.find(cv => cv.id === tab.convId)
             if (c?.title) tab.title = c.title
             await loadTabMessages(tab)
+        }
+        // Re-add error after reload — loadTabMessages replaces messages with
+        // server data, so temp error messages would otherwise disappear.
+        if (pendingErrorMsg) {
+            tab.messages.push({ tempId: 'err'+Date.now(), role: 'assistant', content: `⚠ ${pendingErrorMsg}` })
         }
     }
 }

@@ -220,6 +220,7 @@ All component styles in `resources/css/tool.css` using `--ai-*` CSS variables sc
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.3.1 | 2026-05-02 | Fix o3/o1 temperature error (reasoning models skip temperature, use max_completion_tokens); increase max_tokens 4096→16384; compress large tool results in conversation history (first 60 rows); error/timeout messages survive loadTabMessages reload |
 | 1.3.0 | 2026-04-30 | Migrations bundled in package; AiReportPromptSeeder (30 e-commerce reports); KPI tabs auto-hidden; Romanian terminology; operational tables priority; table overflow fix |
 | 1.2.0 | 2026-04-30 | Chat export to HTML (html2canvas); nudge/retry chips; transitional message styling |
 | 1.1.0 | 2026-04-29 | Saved Prompts (global library + modal picker + management tab) |

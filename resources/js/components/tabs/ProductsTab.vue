@@ -1,3 +1,4 @@
+import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
@@ -11,36 +12,36 @@
         <!-- Data -->
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="kpi-grid">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                 <KpiCard
                     label="Product Views"
-                    :value="kpi('total_views')"
-                    :previous="prev('total_views')"
+                    :value="kpi.total_views"
+                    :previous="prev.total_views"
                     icon="fas fa-eye"
                 />
                 <KpiCard
                     label="Add to Cart"
-                    :value="kpi('total_add_to_carts')"
-                    :previous="prev('total_add_to_carts')"
+                    :value="kpi.total_add_to_carts"
+                    :previous="prev.total_add_to_carts"
                     icon="fas fa-cart-plus"
                 />
                 <KpiCard
                     label="Purchases"
-                    :value="kpi('total_purchases')"
-                    :previous="prev('total_purchases')"
+                    :value="kpi.total_purchases"
+                    :previous="prev.total_purchases"
                     icon="fas fa-bag-shopping"
                 />
                 <KpiCard
                     label="Revenue"
-                    :value="kpi('total_revenue')"
-                    :previous="prev('total_revenue')"
+                    :value="kpi.total_revenue"
+                    :previous="prev.total_revenue"
                     format="currency"
                     icon="fas fa-coins"
                 />
                 <KpiCard
                     label="Avg. Conversion Rate"
-                    :value="kpi('avg_conversion_rate')"
-                    :previous="prev('avg_conversion_rate')"
+                    :value="kpi.avg_conversion_rate"
+                    :previous="prev.avg_conversion_rate"
                     format="percent"
                     icon="fas fa-percent"
                 />
@@ -130,7 +131,6 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import axios from 'axios'
 import KpiCard from '../KpiCard.vue'
 import { formatValue } from '../../utils/format.js'
 
@@ -159,24 +159,8 @@ const productTabs = [
 
 // ─── Derived ──────────────────────────────────────────────────────────────────
 
-function kpi(key) {
-    const v = data.value?.kpis?.[key]
-    if (v === null || v === undefined) {
-        return 0
-    }
-    if (typeof v === 'object') {
-        return v.current ?? 0
-    }
-    return v
-}
-
-function prev(key) {
-    const v = data.value?.kpis?.[key]
-    if (v && typeof v === 'object') {
-        return v.previous ?? null
-    }
-    return null
-}
+const kpi  = computed(() => data.value?.current ?? {})
+const prev = computed(() => data.value?.previous ?? {})
 
 const activeProductRows = computed(() => {
     return data.value?.[activeProductTab.value] ?? []
@@ -206,7 +190,9 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
+        const client = typeof Nova !== 'undefined'
+            ? Nova.request()
+            : axios
 
         const response = await client.get('/nova-vendor/nova-ai-report/products', { params })
         data.value = response.data ?? {}

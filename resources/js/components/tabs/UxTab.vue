@@ -1,3 +1,4 @@
+import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
@@ -11,37 +12,37 @@
         <!-- Data -->
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="kpi-grid">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                 <KpiCard
                     label="Total Events"
-                    :value="kpi('total_events')"
-                    :previous="prev('total_events')"
+                    :value="kpi.total_events"
+                    :previous="prev.total_events"
                     icon="fas fa-bolt"
                 />
                 <KpiCard
                     label="Unique Sessions"
-                    :value="kpi('unique_sessions')"
-                    :previous="prev('unique_sessions')"
+                    :value="kpi.unique_sessions"
+                    :previous="prev.unique_sessions"
                     icon="fas fa-users"
                 />
                 <KpiCard
                     label="Scroll Depth"
-                    :value="kpi('scroll_depth_reached_pct')"
-                    :previous="prev('scroll_depth_reached_pct')"
+                    :value="kpi.scroll_depth_reached_pct"
+                    :previous="prev.scroll_depth_reached_pct"
                     format="percent"
                     icon="fas fa-arrow-down"
                 />
                 <KpiCard
                     label="Rage Clicks"
-                    :value="kpi('rage_clicks')"
-                    :previous="prev('rage_clicks')"
+                    :value="kpi.rage_clicks"
+                    :previous="prev.rage_clicks"
                     :inverse="true"
                     icon="fas fa-hand-pointer"
                 />
                 <KpiCard
                     label="Menu Opens"
-                    :value="kpi('menu_opens')"
-                    :previous="prev('menu_opens')"
+                    :value="kpi.menu_opens"
+                    :previous="prev.menu_opens"
                     icon="fas fa-bars"
                 />
             </div>
@@ -83,7 +84,6 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import axios from 'axios'
 import KpiCard from '../KpiCard.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
@@ -103,25 +103,8 @@ const data    = ref(null)
 
 // ─── Derived ──────────────────────────────────────────────────────────────────
 
-function kpi(key) {
-    const v = data.value?.kpis?.[key]
-    if (v === null || v === undefined) {
-        return 0
-    }
-    if (typeof v === 'object') {
-        return v.current ?? 0
-    }
-    return v
-}
-
-function prev(key) {
-    const v = data.value?.kpis?.[key]
-    if (v && typeof v === 'object') {
-        return v.previous ?? null
-    }
-    return null
-}
-
+const kpi    = computed(() => data.value?.current ?? {})
+const prev   = computed(() => data.value?.previous ?? {})
 const series = computed(() => data.value?.series ?? [])
 
 /** Top 10 events by occurrence count */
@@ -154,7 +137,9 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
+        const client = typeof Nova !== 'undefined'
+            ? Nova.request()
+            : axios
 
         const response = await client.get('/nova-vendor/nova-ai-report/ux', { params })
         data.value = response.data ?? {}

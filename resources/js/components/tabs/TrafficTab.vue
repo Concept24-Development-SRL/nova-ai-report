@@ -1,3 +1,4 @@
+import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
@@ -11,56 +12,56 @@
         <!-- Data -->
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="kpi-grid">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <KpiCard
                     label="Sessions"
-                    :value="kpi('sessions')"
-                    :previous="prev('sessions')"
+                    :value="kpi.sessions"
+                    :previous="prev.sessions"
                     icon="fas fa-chart-line"
                 />
                 <KpiCard
                     label="Unique Users"
-                    :value="kpi('unique_users')"
-                    :previous="prev('unique_users')"
+                    :value="kpi.unique_users"
+                    :previous="prev.unique_users"
                     icon="fas fa-users"
                 />
                 <KpiCard
                     label="Page Views"
-                    :value="kpi('page_views')"
-                    :previous="prev('page_views')"
+                    :value="kpi.page_views"
+                    :previous="prev.page_views"
                     icon="fas fa-eye"
                 />
                 <KpiCard
                     label="Bounce Rate"
-                    :value="kpi('bounce_rate')"
-                    :previous="prev('bounce_rate')"
+                    :value="kpi.bounce_rate"
+                    :previous="prev.bounce_rate"
                     format="percent"
                     :inverse="true"
                     icon="fas fa-arrow-right-from-bracket"
                 />
                 <KpiCard
                     label="Avg. Session Duration"
-                    :value="kpi('avg_session_duration_sec')"
-                    :previous="prev('avg_session_duration_sec')"
+                    :value="kpi.avg_session_duration_sec"
+                    :previous="prev.avg_session_duration_sec"
                     format="duration"
                     icon="fas fa-clock"
                 />
                 <KpiCard
                     label="Pages / Session"
-                    :value="kpi('pages_per_session')"
-                    :previous="prev('pages_per_session')"
+                    :value="kpi.pages_per_session"
+                    :previous="prev.pages_per_session"
                     icon="fas fa-layer-group"
                 />
                 <KpiCard
                     label="Conversions"
-                    :value="kpi('conversions')"
-                    :previous="prev('conversions')"
+                    :value="kpi.conversions"
+                    :previous="prev.conversions"
                     icon="fas fa-shopping-cart"
                 />
                 <KpiCard
                     label="Revenue"
-                    :value="kpi('revenue')"
-                    :previous="prev('revenue')"
+                    :value="kpi.revenue"
+                    :previous="prev.revenue"
                     format="currency"
                     icon="fas fa-coins"
                 />
@@ -116,7 +117,6 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import axios from 'axios'
 import KpiCard from '../KpiCard.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
@@ -136,25 +136,8 @@ const data    = ref(null)
 
 // ─── Derived ──────────────────────────────────────────────────────────────────
 
-function kpi(key) {
-    const v = data.value?.kpis?.[key]
-    if (v === null || v === undefined) {
-        return 0
-    }
-    if (typeof v === 'object') {
-        return v.current ?? 0
-    }
-    return v
-}
-
-function prev(key) {
-    const v = data.value?.kpis?.[key]
-    if (v && typeof v === 'object') {
-        return v.previous ?? null
-    }
-    return null
-}
-
+const kpi = computed(() => data.value?.current ?? {})
+const prev = computed(() => data.value?.previous ?? {})
 const series = computed(() => data.value?.series ?? [])
 
 const hasBounceRateSeries = computed(
@@ -191,7 +174,9 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
+        const client = typeof Nova !== 'undefined'
+            ? Nova.request()
+            : axios
 
         const response = await client.get('/nova-vendor/nova-ai-report/traffic', { params })
         data.value = response.data ?? {}

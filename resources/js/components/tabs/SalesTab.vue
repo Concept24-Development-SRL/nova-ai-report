@@ -1,3 +1,4 @@
+import axios from 'axios'
 <template>
     <div>
         <!-- Loading -->
@@ -10,7 +11,7 @@
 
         <template v-else>
             <!-- KPI Cards -->
-            <div class="kpi-grid mb-6">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
                 <KpiCard
                     label="Revenue"
                     :value="kpi('revenue')"
@@ -111,7 +112,6 @@
 
 <script setup>
 import { ref, watch, onMounted, computed } from 'vue'
-import axios from 'axios'
 import KpiCard from '../KpiCard.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiComparisonTable from '../KpiComparisonTable.vue'

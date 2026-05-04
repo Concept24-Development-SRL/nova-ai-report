@@ -3,10 +3,6 @@
 namespace Concept24\NovaAiReport;
 
 use Concept24\NovaAiReport\Http\Middleware\Authorize;
-use Concept24\NovaAiReport\Services\BiAgentOrchestrator;
-use Concept24\NovaAiReport\Services\KpiQuerySanitizer;
-use Concept24\NovaAiReport\Services\KpiSchemaProvider;
-use Concept24\NovaAiReport\Services\OpenRouterClient;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Nova\Nova;
@@ -16,40 +12,13 @@ class NovaAiReportServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/nova-ai-report.php', 'nova-ai-report');
-
-        $this->app->singleton(KpiQuerySanitizer::class);
-        $this->app->singleton(KpiSchemaProvider::class);
-        $this->app->singleton(OpenRouterClient::class);
-        $this->app->singleton(BiAgentOrchestrator::class);
     }
 
     public function boot(): void
     {
-        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'nova-ai-report');
-        $this->loadViewsFrom(__DIR__.'/../resources/views', 'nova-ai-report');
-        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
-
         $this->publishes([
             __DIR__.'/../config/nova-ai-report.php' => config_path('nova-ai-report.php'),
         ], 'nova-ai-report-config');
-
-        $this->publishes([
-            __DIR__.'/../database/migrations' => database_path('migrations'),
-        ], 'nova-ai-report-migrations');
-
-        Nova::serving(function () {
-            $locale = app()->getLocale();
-            $path   = __DIR__."/../resources/lang/{$locale}.json";
-            if (! file_exists($path)) {
-                $path = __DIR__.'/../resources/lang/en.json';
-            }
-            $translations = file_exists($path)
-                ? (json_decode(file_get_contents($path), true) ?? [])
-                : [];
-            if (! empty($translations)) {
-                Nova::translations($translations);
-            }
-        });
 
         $this->app->booted(function () {
             $this->registerInertiaRoute();

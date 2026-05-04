@@ -1,3 +1,4 @@
+import axios from 'axios'
 <template>
     <div>
         <!-- Loading -->
@@ -14,22 +15,16 @@
         </div>
 
         <template v-else>
-            <div class="funnel-grid">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card
                     v-for="funnel in funnels"
                     :key="funnel.funnel_name"
                     class="p-5"
                 >
                     <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
-                        {{ funnel.funnel_label || funnel.funnel_name }}
+                        {{ funnel.funnel_name }}
                     </h3>
-                    <KpiFunnelChart
-                        :steps="funnel.steps ?? []"
-                        :height="funnelHeight(funnel)"
-                        empty-label="No data for this period."
-                        continued-label="continued to"
-                        lost-label="lost"
-                    />
+                    <KpiFunnelChart :steps="funnel.steps ?? []" :height="funnelHeight(funnel)" />
                 </Card>
             </div>
         </template>
@@ -38,7 +33,6 @@
 
 <script setup>
 import { ref, watch, onMounted, computed } from 'vue'
-import axios from 'axios'
 import KpiFunnelChart from '../KpiFunnelChart.vue'
 
 const props = defineProps({
@@ -57,12 +51,10 @@ const funnels = computed(() => data.value?.funnels ?? [])
 /** Adjust funnel chart height based on step count to avoid wasted whitespace. */
 function funnelHeight(funnel) {
     const steps = funnel.steps?.length ?? 0
-    if (steps === 0) {
-        return 200
-    }
-    // Step row ≈ 44px (h-9 + py), connector row ≈ 28px.
-    return Math.max(200, steps * 44 + Math.max(0, steps - 1) * 28)
+    return Math.max(200, steps * 60 + (steps - 1) * 24)
 }
+
+// ─── Fetch ────────────────────────────────────────────────────────────────────
 
 async function fetchData() {
     if (!props.dateRange?.from) { return }

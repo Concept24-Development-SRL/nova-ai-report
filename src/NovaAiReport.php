@@ -17,7 +17,7 @@ class NovaAiReport extends Tool
 
     public function menu(Request $request): MenuSection
     {
-        return MenuSection::make('AI Report', [])
+        return MenuSection::make('KPI Reports', [])
             ->path('/nova-ai-report')
             ->icon('chart-bar');
     }

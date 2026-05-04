@@ -36,13 +36,21 @@ class OpenRouterClient
         }
 
         $payload = [
-            'model'       => $model,
-            'messages'    => $messages,
-            'temperature' => $temperature,
-            'max_tokens'  => $maxTokens,
-            'stream'      => true,
-            'usage'       => ['include' => true],
+            'model'    => $model,
+            'messages' => $messages,
+            'stream'   => true,
+            'usage'    => ['include' => true],
         ];
+
+        // OpenAI reasoning models (o1, o3) only accept temperature=1 and use
+        // max_completion_tokens instead of max_tokens. Skip temperature entirely
+        // so OpenRouter forwards the request without a 400 parameter error.
+        if ($this->isReasoningModel($model)) {
+            $payload['max_completion_tokens'] = $maxTokens;
+        } else {
+            $payload['temperature'] = $temperature;
+            $payload['max_tokens']  = $maxTokens;
+        }
 
         if (! empty($tools)) {
             $payload['tools']       = $tools;
@@ -218,6 +226,15 @@ class OpenRouterClient
     private function isHttpFaked(): bool
     {
         return app()->runningUnitTests();
+    }
+
+    /**
+     * OpenAI o1/o3 reasoning models reject temperature != 1 and use
+     * max_completion_tokens instead of max_tokens.
+     */
+    private function isReasoningModel(string $model): bool
+    {
+        return (bool) preg_match('#^openai/(o1|o3)#i', $model);
     }
 
     private function streamSse(StreamInterface $body, Closure $onEvent): void

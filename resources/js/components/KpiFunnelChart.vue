@@ -3,72 +3,66 @@
         <!-- Empty state -->
         <div
             v-if="!hasSteps"
-            class="flex items-center justify-center text-gray-400 dark:text-gray-500 text-sm italic"
+            class="flex items-center justify-center text-gray-400 dark:text-gray-500 text-sm"
             :style="{ height: height + 'px' }"
         >
-            {{ emptyLabel }}
+            No funnel data for this period.
         </div>
 
         <!-- Funnel rows -->
-        <div v-else class="flex flex-col">
-            <template v-for="(step, index) in steps" :key="step.step_order">
+        <div v-else class="flex flex-col gap-1 py-2">
+            <template v-for="(step, index) in steps" :key="step.step_name">
                 <!-- Step row -->
-                <div class="grid items-center gap-4 py-1" :style="rowGridStyle">
-                    <!-- Label (left, right-aligned, truncated) -->
-                    <div
-                        class="text-right text-xs font-medium text-gray-700 dark:text-gray-300 truncate"
-                        :title="stepLabel(step)"
-                    >
-                        {{ stepLabel(step) }}
+                <div class="flex items-center gap-3 px-1">
+                    <!-- Label -->
+                    <div class="w-32 shrink-0 text-right text-xs font-medium text-gray-600 dark:text-gray-300 truncate" :title="step.step_name">
+                        {{ step.step_name }}
                     </div>
 
-                    <!-- Bar track + filled bar + count -->
-                    <div class="relative h-9 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden">
+                    <!-- Bar track -->
+                    <div class="relative flex-1 h-8 bg-gray-100 dark:bg-gray-800 rounded-md overflow-hidden">
+                        <!-- Filled bar -->
                         <div
-                            class="absolute inset-y-0 left-0 rounded-lg transition-all duration-500 ease-out"
+                            class="absolute inset-y-0 left-0 rounded-md shadow-sm transition-all duration-500"
                             :style="{
                                 width: barWidth(step) + '%',
-                                minWidth: step.entered > 0 ? '56px' : '0',
-                                background: 'linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%)',
+                                background: 'linear-gradient(90deg, #3b82f6 0%, #6366f1 100%)',
                             }"
                         />
-                        <span
-                            class="absolute inset-y-0 flex items-center text-xs font-semibold text-white drop-shadow-sm"
-                            style="left: 15px;"
-                        >
-                            {{ formatNumber(step.entered) }}
+                        <!-- Count label on top of bar -->
+                        <span class="absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-white drop-shadow z-10">
+                            {{ step.entered.toLocaleString() }}
                         </span>
                     </div>
 
-                    <!-- PoP delta (right) -->
-                    <div class="text-right text-xs font-semibold tabular-nums">
-                        <span v-if="step.pop_delta === null || step.pop_delta === undefined" class="text-gray-300 dark:text-gray-600">—</span>
-                        <span v-else-if="step.pop_delta >= 0" class="text-green-600 dark:text-green-400">
-                            +{{ formatPct(step.pop_delta * 100) }}%
+                    <!-- Drop-off % on right -->
+                    <div class="w-16 shrink-0 text-right">
+                        <span
+                            v-if="step.drop_off_rate > 0"
+                            class="text-xs font-medium"
+                            :class="dropOffClass(step.drop_off_rate)"
+                        >
+                            -{{ formatPct(step.drop_off_rate) }}%
                         </span>
-                        <span v-else class="text-red-600 dark:text-red-400">
-                            −{{ formatPct(Math.abs(step.pop_delta) * 100) }}%
-                        </span>
+                        <span v-else class="text-xs text-gray-300 dark:text-gray-600">—</span>
                     </div>
                 </div>
 
-                <!-- Connector row between two adjacent steps -->
+                <!-- Drop-off connector (between steps) -->
                 <div
                     v-if="index < steps.length - 1"
-                    class="grid gap-4 px-1 py-1.5 text-[11px] text-gray-500 dark:text-gray-400"
-                    :style="rowGridStyle"
+                    class="flex items-center gap-3 px-1 h-5"
                 >
-                    <div></div>
-                    <div class="flex items-center gap-2 pl-1">
-                        <span class="inline-flex items-center text-gray-400 dark:text-gray-500">↓</span>
-                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ continuationPct(step, index) }}%</span>
-                        <span>{{ continuedLabel }}</span>
-                        <span class="text-slate-600 dark:text-slate-300">→ {{ stepLabel(steps[index + 1]) }}</span>
-                        <span class="ml-auto font-medium text-orange-600 dark:text-orange-400">
-                            −{{ formatNumber(lostCount(step, index)) }} {{ lostLabel }}
+                    <div class="w-32 shrink-0" />
+                    <div class="flex-1 flex items-center gap-1 pl-1">
+                        <svg class="text-gray-300 dark:text-gray-600 shrink-0" width="12" height="12" viewBox="0 0 12 12" fill="none">
+                            <path d="M6 1v10M3 8l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span class="text-xs text-gray-400 dark:text-gray-500">
+                            {{ conversionLabel(step, index) }}
                         </span>
                     </div>
-                    <div></div>
+                    <div class="w-16 shrink-0" />
                 </div>
             </template>
         </div>
@@ -87,57 +81,38 @@ const props = defineProps({
         type: Number,
         default: 360,
     },
-    emptyLabel: {
-        type: String,
-        default: 'No data for this period.',
-    },
-    continuedLabel: {
-        type: String,
-        default: 'continued to',
-    },
-    lostLabel: {
-        type: String,
-        default: 'lost',
-    },
 })
-
-const rowGridStyle = { gridTemplateColumns: '160px 1fr 90px' }
 
 const hasSteps = computed(() => props.steps.length > 0)
 
-function stepLabel(step) {
-    return step?.step_label || step?.step_name || ''
-}
-
+/** Width of the bar relative to the first step (100%). */
 function barWidth(step) {
     const first = props.steps[0]?.entered ?? 0
-    if (first <= 0) {
+    if (first === 0) {
         return 0
     }
-    return Math.max(0, Math.min(100, Math.round((step.entered / first) * 100)))
+    return Math.min(100, Math.round((step.entered / first) * 100))
 }
 
-function continuationPct(step, index) {
+/** Conversion rate from previous step to current step. */
+function conversionLabel(step, index) {
     const next = props.steps[index + 1]
     if (!next || step.entered === 0) {
-        return '0.0'
+        return ''
     }
-    return ((next.entered / step.entered) * 100).toFixed(1)
+    const rate = ((next.entered / step.entered) * 100).toFixed(1)
+    return `${rate}% continued → ${next.step_name}`
 }
 
-function lostCount(step, index) {
-    const next = props.steps[index + 1]
-    if (!next) {
-        return 0
+/** Color class based on drop-off severity. */
+function dropOffClass(rate) {
+    if (rate >= 50) {
+        return 'text-red-500 dark:text-red-400'
     }
-    return Math.max(0, step.entered - next.entered)
-}
-
-function formatNumber(n) {
-    if (n === null || n === undefined) {
-        return '0'
+    if (rate >= 25) {
+        return 'text-amber-500 dark:text-amber-400'
     }
-    return Number(n).toLocaleString()
+    return 'text-gray-500 dark:text-gray-400'
 }
 
 function formatPct(value) {

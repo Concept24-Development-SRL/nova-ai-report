@@ -125,7 +125,7 @@ class BiAgentController extends Controller
     public function config(Request $request): JsonResponse
     {
         return response()->json([
-            'available_models' => config('nova-ai-report.available_models', []),
+            'available_models' => $this->enrichAvailableModels(),
             'default_model'    => config('nova-ai-report.default_model'),
             // Legacy:
             'models' => [
@@ -136,6 +136,80 @@ class BiAgentController extends Controller
             'default_tier'   => config('nova-ai-report.default_tier', 'primary'),
             'has_kpi_tables' => Schema::hasTable('kpi_daily_sales'),
         ]);
+    }
+
+    /**
+     * Enrich the static available_models config with live names and prices from OpenRouter.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function enrichAvailableModels(): array
+    {
+        $configured = (array) config('nova-ai-report.available_models', []);
+        $orMap      = $this->fetchOpenRouterModelMap();
+
+        return array_map(function (array $model) use ($orMap): array {
+            $live = $orMap[$model['id'] ?? ''] ?? null;
+
+            if ($live === null) {
+                return $model;
+            }
+
+            // Strip "Provider: " prefix from OpenRouter name (e.g. "DeepSeek: DeepSeek V4 Pro" → "DeepSeek V4 Pro")
+            $name = $live['name'];
+            if (str_contains($name, ': ')) {
+                $name = substr($name, strpos($name, ': ') + 2);
+            }
+
+            $model['label']     = $name;
+            $model['price_in']  = $live['price_in']  ?? $model['price_in'] ?? null;
+            $model['price_out'] = $live['price_out'] ?? $model['price_out'] ?? null;
+
+            return $model;
+        }, $configured);
+    }
+
+    /**
+     * Fetch OpenRouter model catalog and return a map keyed by model ID, cached 1 hour.
+     *
+     * @return array<string, array{name: string, price_in: float|null, price_out: float|null}>
+     */
+    private function fetchOpenRouterModelMap(): array
+    {
+        return Cache::remember('nova_ai_report_or_model_map', 3600, function (): array {
+            $apiKey = config('nova-ai-report.openrouter.api_key');
+
+            if (empty($apiKey)) {
+                return [];
+            }
+
+            $response = Http::withToken($apiKey)
+                ->timeout(10)
+                ->get(rtrim(config('nova-ai-report.openrouter.base_url'), '/').'/models');
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            $map = [];
+            foreach ($response->json('data', []) as $model) {
+                $id = $model['id'] ?? null;
+                if (! $id) {
+                    continue;
+                }
+
+                $pricing  = $model['pricing'] ?? [];
+                $pIn      = isset($pricing['prompt'])     && (float) $pricing['prompt']     > 0 ? round((float) $pricing['prompt'] * 1_000_000, 4) : null;
+                $pOut     = isset($pricing['completion']) && (float) $pricing['completion'] > 0 ? round((float) $pricing['completion'] * 1_000_000, 4) : null;
+                $map[$id] = [
+                    'name'      => $model['name'] ?? $id,
+                    'price_in'  => $pIn,
+                    'price_out' => $pOut,
+                ];
+            }
+
+            return $map;
+        });
     }
 
     /**

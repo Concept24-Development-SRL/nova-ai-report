@@ -278,7 +278,7 @@ class BiAgentOrchestrator
                 $messages[] = [
                     'role'         => 'tool',
                     'tool_call_id' => $m->tool_call_id,
-                    'content'      => $m->content,
+                    'content'      => $this->compressToolContent($m->content),
                 ];
             } elseif ($m->role === 'assistant' && $m->tool_calls) {
                 $messages[] = ['role' => 'assistant', 'content' => $m->content, 'tool_calls' => $m->tool_calls];
@@ -356,6 +356,26 @@ class BiAgentOrchestrator
         } catch (Throwable $e) {
             return ['ok' => false, 'error' => $this->sanitizeError($e->getMessage())];
         }
+    }
+
+    /**
+     * Compress large tool result JSON for conversation history context.
+     * Keeps the first 60 rows; the model already processed the full result in the
+     * original call, so truncation here only affects continuation requests.
+     */
+    private function compressToolContent(string $content, int $maxRows = 60): string
+    {
+        $decoded = json_decode($content, true);
+
+        if (! is_array($decoded) || ! isset($decoded['rows']) || count($decoded['rows']) <= $maxRows) {
+            return $content;
+        }
+
+        $total               = $decoded['row_count'] ?? count($decoded['rows']);
+        $decoded['rows']     = array_slice($decoded['rows'], 0, $maxRows);
+        $decoded['_context'] = "Rows truncated to first {$maxRows} of {$total} for context window. Full data was available in the original call.";
+
+        return json_encode($decoded);
     }
 
     private function sanitizeError(string $message): string
