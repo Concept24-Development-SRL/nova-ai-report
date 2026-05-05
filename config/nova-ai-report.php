@@ -63,8 +63,8 @@ return [
     'default_model' => env('NOVA_AI_REPORT_DEFAULT_MODEL', 'anthropic/claude-sonnet-4.6'),
 
     'timeouts' => [
-        'primary'   => env('NOVA_AI_REPORT_TIMEOUT_PRIMARY', 90),
-        'fast'      => env('NOVA_AI_REPORT_TIMEOUT_FAST', 30),
+        'primary'   => env('NOVA_AI_REPORT_TIMEOUT_PRIMARY', 120),
+        'fast'      => env('NOVA_AI_REPORT_TIMEOUT_FAST', 120),
         'reasoning' => env('NOVA_AI_REPORT_TIMEOUT_REASONING', 120),
     ],
 
