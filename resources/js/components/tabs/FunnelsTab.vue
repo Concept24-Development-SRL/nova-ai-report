@@ -22,7 +22,7 @@ import axios from 'axios'
                     class="p-5"
                 >
                     <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
-                        {{ funnel.funnel_name }}
+                        {{ labelFunnel(funnel.funnel_name) }}
                     </h3>
                     <KpiFunnelChart :steps="funnel.steps ?? []" :height="funnelHeight(funnel)" />
                 </Card>
@@ -34,6 +34,7 @@ import axios from 'axios'
 <script setup>
 import { ref, watch, onMounted, computed } from 'vue'
 import KpiFunnelChart from '../KpiFunnelChart.vue'
+import { labelFunnel } from '../../utils/labels'
 
 const props = defineProps({
     dateRange: {

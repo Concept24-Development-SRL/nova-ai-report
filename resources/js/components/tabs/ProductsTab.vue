@@ -159,8 +159,14 @@ const productTabs = [
 
 // ─── Derived ──────────────────────────────────────────────────────────────────
 
-const kpi  = computed(() => data.value?.current ?? {})
-const prev = computed(() => data.value?.previous ?? {})
+const kpi = computed(() => {
+    const kpis = data.value?.kpis ?? {}
+    return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.current ?? 0) : v]))
+})
+const prev = computed(() => {
+    const kpis = data.value?.kpis ?? {}
+    return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.previous ?? 0) : v]))
+})
 
 const activeProductRows = computed(() => {
     return data.value?.[activeProductTab.value] ?? []

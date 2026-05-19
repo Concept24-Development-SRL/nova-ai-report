@@ -1,0 +1,106 @@
+/**
+ * Human-readable labels for KPI event names, funnel names, and funnel step names.
+ * Falls back to a title-cased version of the slug when no explicit label exists.
+ */
+
+const EVENT_LABELS = {
+    // UX
+    scroll_depth:        'Scroll Depth',
+    rage_click:          'Rage Click',
+    menu_open:           'Menu Open',
+    menu_click:          'Menu Click',
+    filter_used:         'Filter Used',
+    pagination_click:    'Pagination Click',
+    homepage_section_click: 'Homepage Section Click',
+    view_cta:            'CTA Viewed',
+    variant_select:      'Variant Selected',
+    image_zoom:          'Image Zoom',
+    tab_click:           'Tab Click',
+
+    // Navigation / catalog
+    page_view:           'Page View',
+    category_view:       'Category View',
+    select_item:         'Item Selected',
+    view_item:           'Product Viewed',
+    search_performed:    'Search Performed',
+    search_result_click: 'Search Result Click',
+
+    // Sales / cart
+    add_to_cart:         'Add to Cart',
+    remove_from_cart:    'Removed from Cart',
+    add_to_wishlist:     'Added to Wishlist',
+    remove_from_wishlist: 'Removed from Wishlist',
+    view_cart:           'Cart Viewed',
+
+    // Checkout
+    begin_checkout:      'Begin Checkout',
+    checkout_step:       'Checkout Step',
+    add_shipping_info:   'Shipping Info Added',
+    add_payment_info:    'Payment Info Added',
+    payment_attempt:     'Payment Attempt',
+    payment_success:     'Payment Success',
+    payment_error:       'Payment Error',
+    checkout_error:      'Checkout Error',
+    voucher_applied:     'Voucher Applied',
+    voucher_failed:      'Voucher Failed',
+    form_submit:         'Form Submit',
+    purchase:            'Purchase',
+
+    // Account
+    sign_up:             'Sign Up',
+    login:               'Login',
+    logout:              'Logout',
+}
+
+const FUNNEL_LABELS = {
+    category_to_cart:   'Category → Cart',
+    product_to_purchase: 'Product → Purchase',
+    search_to_cart:     'Search → Cart',
+    checkout:           'Checkout',
+}
+
+const STEP_LABELS = {
+    // Funnel steps reuse event labels where possible
+    ...EVENT_LABELS,
+    // Checkout-specific step names
+    address:  'Address',
+    shipping: 'Shipping',
+    payment:  'Payment',
+    review:   'Review',
+}
+
+const PAGE_TYPE_LABELS = {
+    home:      'Home',
+    category:  'Category',
+    product:   'Product',
+    cart:      'Cart',
+    checkout:  'Checkout',
+    account:   'Account',
+    search:    'Search',
+    static:    'Static',
+    unknown:   'Unknown',
+}
+
+/** Convert any slug to Title Case as fallback. */
+function titleCase(slug) {
+    if (!slug) return ''
+    return String(slug)
+        .replace(/[_-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+export function labelEvent(slug) {
+    return EVENT_LABELS[slug] ?? titleCase(slug)
+}
+
+export function labelFunnel(slug) {
+    return FUNNEL_LABELS[slug] ?? titleCase(slug)
+}
+
+export function labelStep(slug) {
+    return STEP_LABELS[slug] ?? titleCase(slug)
+}
+
+export function labelPageType(slug) {
+    return PAGE_TYPE_LABELS[slug] ?? titleCase(slug)
+}

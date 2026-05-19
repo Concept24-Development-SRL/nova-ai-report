@@ -87,6 +87,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import KpiCard from '../KpiCard.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
+import { labelEvent, labelPageType } from '../../utils/labels'
 
 const props = defineProps({
     dateRange: {
@@ -103,8 +104,14 @@ const data    = ref(null)
 
 // ─── Derived ──────────────────────────────────────────────────────────────────
 
-const kpi    = computed(() => data.value?.current ?? {})
-const prev   = computed(() => data.value?.previous ?? {})
+const kpi = computed(() => {
+    const kpis = data.value?.kpis ?? {}
+    return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.current ?? 0) : v]))
+})
+const prev = computed(() => {
+    const kpis = data.value?.kpis ?? {}
+    return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.previous ?? 0) : v]))
+})
 const series = computed(() => data.value?.series ?? [])
 
 /** Top 10 events by occurrence count */
@@ -112,7 +119,7 @@ const eventsData = computed(() => {
     const breakdown = data.value?.breakdown_events ?? []
     return breakdown
         .slice(0, 10)
-        .map((item) => ({ label: item.event ?? item.label ?? '(unknown)', value: item.occurrences ?? item.value ?? 0 }))
+        .map((item) => ({ label: labelEvent(item.event_name ?? item.event ?? item.label), value: item.occurrences ?? item.value ?? 0 }))
 })
 
 /** Page type distribution */
@@ -120,7 +127,7 @@ const pageTypesData = computed(() => {
     const breakdown = data.value?.breakdown_page_types ?? []
     return breakdown
         .slice(0, 10)
-        .map((item) => ({ label: item.page_type ?? item.label ?? '(other)', value: item.occurrences ?? item.value ?? 0 }))
+        .map((item) => ({ label: labelPageType(item.page_type ?? item.label), value: item.occurrences ?? item.value ?? 0 }))
 })
 
 // ─── Fetch ────────────────────────────────────────────────────────────────────

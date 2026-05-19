@@ -170,7 +170,7 @@ class ProductsController extends Controller
                 return [];
             }
 
-            return $productClass::whereIn('id', $ids)->pluck('name', 'id')->all();
+            return $productClass::whereIn('id', $ids)->get()->mapWithKeys(fn ($p) => [$p->id => $p->title])->all();
         } catch (\Throwable) {
             return [];
         }
