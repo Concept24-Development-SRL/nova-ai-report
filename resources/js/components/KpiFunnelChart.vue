@@ -142,7 +142,7 @@ function formatPct(value) {
     white-space: nowrap;
 }
 
-:global(.dark) .kpi-count-pill {
+:global(.dark .kpi-count-pill)  {
     background: #1f2937;
     color: #f3f4f6;
     border-color: rgba(255, 255, 255, 0.1);
