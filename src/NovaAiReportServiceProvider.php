@@ -9,6 +9,8 @@ use Concept24\NovaAiReport\Services\KpiSchemaProvider;
 use Concept24\NovaAiReport\Services\OpenRouterClient;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Nova\Http\Middleware\Authenticate;
+use Laravel\Nova\Http\Middleware\Authorize as NovaAuthorize;
 use Laravel\Nova\Nova;
 
 class NovaAiReportServiceProvider extends ServiceProvider
@@ -59,7 +61,9 @@ class NovaAiReportServiceProvider extends ServiceProvider
 
     protected function registerInertiaRoute(): void
     {
-        Nova::router()->group(function ($router) {
+        /* Nova::router() fără argumente aplică doar `nova.middleware` (web + Inertia) — fără login. Ca în stub-ul
+           de tool Nova: autentificare Nova + gate-ul viewNova + permisiunea tool-ului (canSee). */
+        Nova::router(['nova', Authenticate::class, NovaAuthorize::class, Authorize::class])->group(function ($router) {
             $router->get('/nova-ai-report', fn () => inertia('NovaAiReport'));
         });
     }
@@ -70,7 +74,7 @@ class NovaAiReportServiceProvider extends ServiceProvider
             return;
         }
 
-        Route::middleware(['nova', 'throttle:120,1', Authorize::class])
+        Route::middleware(['nova:api', 'throttle:120,1', Authorize::class])
             ->domain(config('nova.domain', null))
             ->prefix('nova-vendor/nova-ai-report')
             ->group(__DIR__.'/../routes/api.php');

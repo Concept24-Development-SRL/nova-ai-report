@@ -220,6 +220,7 @@ All component styles in `resources/css/tool.css` using `--ai-*` CSS variables sc
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4.10 | 2026-10-12 | **Security**: the tool page (`/nova-ai-report`) rendered without login (`Nova::router()` applied only `nova.middleware`) and the API relied only on the tool's `canSee` (a guest crashed it with a 500 instead of a 401). Page now on `nova` + Nova `Authenticate` + `viewNova` + the tool's `Authorize`; API on `nova:api` + `Authorize`. Guests get a redirect to the Nova login / 401, Nova users failing `canSee` get 403 |
 | 1.4.8 | 2026-05-19 | Fix UX/Traffic/Products tab KPI cards reading wrong API key (`current` → `kpis.*.current`); fix product name resolution (use `title` accessor instead of `name`); add `utils/labels.js` with human-readable labels for events/funnels/steps/page types; funnel chart improvements (wider labels, more spacing, value pill visible on both filled and empty bars) |
 | 1.3.1 | 2026-05-02 | Fix o3/o1 temperature error (reasoning models skip temperature, use max_completion_tokens); increase max_tokens 4096→16384; compress large tool results in conversation history (first 60 rows); error/timeout messages survive loadTabMessages reload |
 | 1.3.0 | 2026-04-30 | Migrations bundled in package; AiReportPromptSeeder (30 e-commerce reports); KPI tabs auto-hidden; Romanian terminology; operational tables priority; table overflow fix |
