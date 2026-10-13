@@ -220,6 +220,7 @@ All component styles in `resources/css/tool.css` using `--ai-*` CSS variables sc
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4.13 | 2026-10-13 | Kimi (latest) grupat sub furnizorul Moonshot, alături de Kimi K2 |
 | 1.4.12 | 2026-10-13 | Modele: aliasuri „latest” Gemini Flash, Gemini Pro și Kimi (Moonshot AI) |
 | 1.4.11 | 2026-10-13 | Modele: aliasuri OpenRouter „latest” pentru OpenAI (Astra, Sol, Terra, Mini), Anthropic (Sonnet, Opus, Fable) și xAI (Grok); implicit Sonnet/Opus latest |
 | 1.4.10 | 2026-10-12 | **Security**: the tool page (`/nova-ai-report`) rendered without login (`Nova::router()` applied only `nova.middleware`) and the API relied only on the tool's `canSee` (a guest crashed it with a 500 instead of a 401). Page now on `nova` + Nova `Authenticate` + `viewNova` + the tool's `Authorize`; API on `nova:api` + `Authorize`. Guests get a redirect to the Nova login / 401, Nova users failing `canSee` get 403 |

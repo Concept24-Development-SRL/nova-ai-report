@@ -63,7 +63,7 @@ return [
         ['id' => '~openai/gpt-sol-latest', 'label' => 'GPT Sol (latest)', 'vendor' => 'OpenAI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 2.00, 'price_out' => 10.00],
         ['id' => '~openai/gpt-terra-latest', 'label' => 'GPT Terra (latest)', 'vendor' => 'OpenAI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 2.00, 'price_out' => 12.00],
         ['id' => '~x-ai/grok-latest', 'label' => 'Grok (latest)', 'vendor' => 'xAI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 2.00, 'price_out' => 6.00],
-        ['id' => '~moonshotai/kimi-latest', 'label' => 'Kimi (latest)', 'vendor' => 'Moonshot AI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 0.73, 'price_out' => 13.50],
+        ['id' => '~moonshotai/kimi-latest', 'label' => 'Kimi (latest)', 'vendor' => 'Moonshot',  'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 0.73, 'price_out' => 13.50],
         ['id' => 'moonshotai/kimi-k2',             'label' => 'Kimi K2',           'vendor' => 'Moonshot',  'tier' => 'primary',   'speed' => 'balanced',  'price_in' => 0.57,  'price_out' => 2.30],
         // ── Reasoning ─────────────────────────────────────────────────────────
         ['id' => '~anthropic/claude-opus-latest', 'label' => 'Claude Opus (latest)', 'vendor' => 'Anthropic', 'tier' => 'reasoning', 'speed' => 'reasoning', 'price_in' => 4.00, 'price_out' => 20.00],
