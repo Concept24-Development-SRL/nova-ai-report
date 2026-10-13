@@ -55,6 +55,7 @@ return [
     'available_models' => [
         // ── Fast ──────────────────────────────────────────────────────────────
         ['id' => '~openai/gpt-mini-latest', 'label' => 'GPT Mini (latest)', 'vendor' => 'OpenAI', 'tier' => 'fast', 'speed' => 'fast', 'price_in' => 0.75, 'price_out' => 4.50],
+        ['id' => '~google/gemini-flash-latest', 'label' => 'Gemini Flash (latest)', 'vendor' => 'Google', 'tier' => 'fast', 'speed' => 'fast', 'price_in' => 0.75, 'price_out' => 3.75],
         ['id' => 'google/gemini-3-flash-preview',  'label' => 'Gemini 3 Flash',    'vendor' => 'Google',    'tier' => 'fast',      'speed' => 'fast',      'price_in' => 0.30,  'price_out' => 2.50],
         ['id' => 'google/gemma-4-31b-it',          'label' => 'Gemma 4 31B',       'vendor' => 'Google',    'tier' => 'primary',   'speed' => 'balanced',  'price_in' => 0.13,  'price_out' => 0.38],
         // ── Balanced ──────────────────────────────────────────────────────────
@@ -62,11 +63,13 @@ return [
         ['id' => '~openai/gpt-sol-latest', 'label' => 'GPT Sol (latest)', 'vendor' => 'OpenAI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 2.00, 'price_out' => 10.00],
         ['id' => '~openai/gpt-terra-latest', 'label' => 'GPT Terra (latest)', 'vendor' => 'OpenAI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 2.00, 'price_out' => 12.00],
         ['id' => '~x-ai/grok-latest', 'label' => 'Grok (latest)', 'vendor' => 'xAI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 2.00, 'price_out' => 6.00],
+        ['id' => '~moonshotai/kimi-latest', 'label' => 'Kimi (latest)', 'vendor' => 'Moonshot AI', 'tier' => 'primary', 'speed' => 'balanced', 'price_in' => 0.73, 'price_out' => 13.50],
         ['id' => 'moonshotai/kimi-k2',             'label' => 'Kimi K2',           'vendor' => 'Moonshot',  'tier' => 'primary',   'speed' => 'balanced',  'price_in' => 0.57,  'price_out' => 2.30],
         // ── Reasoning ─────────────────────────────────────────────────────────
         ['id' => '~anthropic/claude-opus-latest', 'label' => 'Claude Opus (latest)', 'vendor' => 'Anthropic', 'tier' => 'reasoning', 'speed' => 'reasoning', 'price_in' => 4.00, 'price_out' => 20.00],
         ['id' => '~anthropic/claude-fable-latest', 'label' => 'Claude Fable (latest)', 'vendor' => 'Anthropic', 'tier' => 'reasoning', 'speed' => 'reasoning', 'price_in' => 10.00, 'price_out' => 50.00],
         ['id' => '~openai/gpt-astra-latest', 'label' => 'GPT Astra (latest)', 'vendor' => 'OpenAI', 'tier' => 'reasoning', 'speed' => 'reasoning', 'price_in' => 10.00, 'price_out' => 50.00],
+        ['id' => '~google/gemini-pro-latest', 'label' => 'Gemini Pro (latest)', 'vendor' => 'Google', 'tier' => 'reasoning', 'speed' => 'reasoning', 'price_in' => 2.00, 'price_out' => 12.00],
         ['id' => 'google/gemini-3.1-pro-preview',  'label' => 'Gemini 3.1 Pro',    'vendor' => 'Google',    'tier' => 'reasoning', 'speed' => 'reasoning', 'price_in' => 2.00,  'price_out' => 12.00],
     ],
 

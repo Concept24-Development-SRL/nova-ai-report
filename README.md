@@ -124,7 +124,7 @@ Tab-based dashboards powered by pre-aggregated `kpi_*` tables. Tabs are hidden a
 AI-powered chat that queries operational and KPI tables via a tool-call loop.
 
 - Multi-turn conversation with tool calls: `execute_sql`, `get_table_schema`, `get_join_pattern`, `get_entity_links`, `get_report_recipe`
-- Multi-model picker: Gemini Flash/Pro, OpenAI (Astra, Sol, Terra, Mini), Claude (Sonnet, Opus, Fable), Grok — OpenRouter „latest” aliases
+- Multi-model picker: Gemini Flash/Pro, OpenAI (Astra, Sol, Terra, Mini), Claude (Sonnet, Opus, Fable), Grok, Kimi — OpenRouter „latest” aliases
 - SSE real-time streaming with animated typing indicator
 - Silent retry on failed tool calls
 - Per-conversation cost display
@@ -220,6 +220,7 @@ All component styles in `resources/css/tool.css` using `--ai-*` CSS variables sc
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.4.12 | 2026-10-13 | Modele: aliasuri „latest” Gemini Flash, Gemini Pro și Kimi (Moonshot AI) |
 | 1.4.11 | 2026-10-13 | Modele: aliasuri OpenRouter „latest” pentru OpenAI (Astra, Sol, Terra, Mini), Anthropic (Sonnet, Opus, Fable) și xAI (Grok); implicit Sonnet/Opus latest |
 | 1.4.10 | 2026-10-12 | **Security**: the tool page (`/nova-ai-report`) rendered without login (`Nova::router()` applied only `nova.middleware`) and the API relied only on the tool's `canSee` (a guest crashed it with a 500 instead of a 401). Page now on `nova` + Nova `Authenticate` + `viewNova` + the tool's `Authorize`; API on `nova:api` + `Authorize`. Guests get a redirect to the Nova login / 401, Nova users failing `canSee` get 403 |
 | 1.4.8 | 2026-05-19 | Fix UX/Traffic/Products tab KPI cards reading wrong API key (`current` → `kpis.*.current`); fix product name resolution (use `title` accessor instead of `name`); add `utils/labels.js` with human-readable labels for events/funnels/steps/page types; funnel chart improvements (wider labels, more spacing, value pill visible on both filled and empty bars) |
