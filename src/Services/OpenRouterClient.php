@@ -29,6 +29,8 @@ class OpenRouterClient
         Closure $onEvent,
         float $temperature = 0.1,
         int $maxTokens = 4096,
+        string $toolChoice = 'auto',
+        ?string $reasoningEffort = null,
     ): void {
         $apiKey = config('nova-ai-report.openrouter.api_key');
         if (empty($apiKey)) {
@@ -52,9 +54,19 @@ class OpenRouterClient
             $payload['max_tokens']  = $maxTokens;
         }
 
+        // Reasoning counts against max_tokens: on high effort a model can spend the
+        // whole budget thinking and return finish_reason=length with no text at all.
+        // Effort is the one control every current reasoning model honours (Claude
+        // Sonnet/Opus 5.x ignore a reasoning token budget). Models without reasoning
+        // ignore it.
+        $effort = $reasoningEffort ?? config('nova-ai-report.reasoning_effort', 'medium');
+        if (is_string($effort) && $effort !== '') {
+            $payload['reasoning'] = ['effort' => $effort];
+        }
+
         if (! empty($tools)) {
             $payload['tools']       = $tools;
-            $payload['tool_choice'] = 'auto';
+            $payload['tool_choice'] = $toolChoice;
         }
 
         // When Http is faked (tests), fall back to the buffered Guzzle path.
@@ -85,6 +97,7 @@ class OpenRouterClient
         $headersDone          = false;
         $statusCode           = 0;
         $responseHeaders      = '';
+        $lastHeartbeat        = time();
 
         $url = rtrim(config('nova-ai-report.openrouter.base_url'), '/').'/chat/completions';
 
@@ -98,7 +111,12 @@ class OpenRouterClient
                 'Accept: text/event-stream',
             ],
             CURLOPT_POSTFIELDS     => json_encode($payload),
-            CURLOPT_TIMEOUT        => $timeout,
+            // $timeout is an inactivity limit: a long answer that keeps streaming must
+            // not be cut. The whole call is still bounded by the agent run budget.
+            CURLOPT_CONNECTTIMEOUT  => 15,
+            CURLOPT_LOW_SPEED_LIMIT => 1,
+            CURLOPT_LOW_SPEED_TIME  => $timeout,
+            CURLOPT_TIMEOUT         => (int) config('nova-ai-report.max_run_seconds', 1800),
             CURLOPT_RETURNTRANSFER => false,
             CURLOPT_HEADERFUNCTION => function ($ch, string $header) use (&$statusCode, &$responseHeaders): int {
                 $responseHeaders .= $header;
@@ -113,9 +131,18 @@ class OpenRouterClient
                 &$headersDone,
                 &$statusCode,
                 &$lastFinishReason,
+                &$lastHeartbeat,
                 $onEvent
             ): int {
                 $headersDone = true;
+
+                // A reasoning model can think for minutes before its first token; only
+                // reasoning deltas and keep-alive comments arrive meanwhile. Surface them
+                // so the caller can keep its own client connection alive.
+                if (time() - $lastHeartbeat >= 10) {
+                    $lastHeartbeat = time();
+                    $onEvent(['type' => 'heartbeat', 'data' => []]);
+                }
 
                 if ($statusCode >= 400) {
                     // Collect error body and continue (we'll emit after curl finishes).
@@ -132,7 +159,7 @@ class OpenRouterClient
                     $buffer = substr($buffer, $idx + 2);
 
                     $jsonLines = [];
-                    foreach (preg_split('/\R/', $block) ?: [] as $line) {
+                    foreach (preg_split('/\r\n|\n|\r/', $block) ?: [] as $line) {
                         if (str_starts_with($line, 'data: ')) {
                             $jsonLines[] = substr($line, 6);
                         }
@@ -259,7 +286,7 @@ class OpenRouterClient
                 $buffer = substr($buffer, $idx + 2);
 
                 $jsonLines = [];
-                foreach (preg_split('/\R/', $block) ?: [] as $line) {
+                foreach (preg_split('/\r\n|\n|\r/', $block) ?: [] as $line) {
                     if (str_starts_with($line, 'data: ')) {
                         $jsonLines[] = substr($line, 6);
                     }
@@ -319,7 +346,7 @@ class OpenRouterClient
 
         $delta = $choice['delta'] ?? [];
 
-        if (! empty($delta['content'])) {
+        if (isset($delta['content']) && $delta['content'] !== '') {
             $onEvent(['type' => 'token', 'data' => ['text' => (string) $delta['content']]]);
         }
 

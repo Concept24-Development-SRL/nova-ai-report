@@ -73,7 +73,7 @@ return [
         ['id' => 'google/gemini-3.1-pro-preview',  'label' => 'Gemini 3.1 Pro',    'vendor' => 'Google',    'tier' => 'reasoning', 'speed' => 'reasoning', 'price_in' => 2.00,  'price_out' => 12.00],
     ],
 
-    'default_model' => env('NOVA_AI_REPORT_DEFAULT_MODEL', '~anthropic/claude-sonnet-latest'),
+    'default_model' => env('NOVA_AI_REPORT_DEFAULT_MODEL', '~anthropic/claude-opus-latest'),
 
     'timeouts' => [
         'primary'   => env('NOVA_AI_REPORT_TIMEOUT_PRIMARY', 120),
@@ -82,14 +82,43 @@ return [
     ],
 
     'temperature' => env('NOVA_AI_REPORT_TEMPERATURE', 0.1),
-    'max_tokens'  => env('NOVA_AI_REPORT_MAX_TOKENS', 4096),
+    'max_tokens'  => env('NOVA_AI_REPORT_MAX_TOKENS', 32000),
+
+    // Reasoning depth per model call (low|medium|high; empty = provider default). Hidden
+    // reasoning counts against max_tokens, so high effort needs a larger max_tokens.
+    'reasoning_effort' => env('NOVA_AI_REPORT_REASONING_EFFORT', 'medium'),
+
+    // Multi-point briefs (3+ numbered points, e.g. staged audits) get deeper reasoning
+    // and a larger output budget than quick questions.
+    'brief_reasoning_effort' => env('NOVA_AI_REPORT_BRIEF_REASONING_EFFORT', 'high'),
+    'brief_max_tokens'       => env('NOVA_AI_REPORT_BRIEF_MAX_TOKENS', 64000),
+
+    // Auto-continue when a reply is cut at max_tokens (finish_reason=length).
+    'max_continuations' => env('NOVA_AI_REPORT_MAX_CONTINUATIONS', 3),
+
+    // Retries for a model call that fails before streaming any text (network drop, 5xx).
+    'stream_retries'     => env('NOVA_AI_REPORT_STREAM_RETRIES', 2),
+    'stream_retry_delay' => env('NOVA_AI_REPORT_STREAM_RETRY_DELAY', 5),
+
+    // Wall-clock cap for one agent run; overrides Octane's per-request max_execution_time.
+    'max_run_seconds' => env('NOVA_AI_REPORT_MAX_RUN_SECONDS', 1800),
 
     /*
     |--------------------------------------------------------------------------
     | BI Agent — tool-call loop safety cap
     |--------------------------------------------------------------------------
     */
-    'max_tool_iterations' => env('NOVA_AI_REPORT_MAX_TOOL_ITERATIONS', 30),
+    'max_tool_iterations' => env('NOVA_AI_REPORT_MAX_TOOL_ITERATIONS', 60),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Database connection for the agent's queries
+    |--------------------------------------------------------------------------
+    | Name of a connection from config/database.php (e.g. a read replica or a
+    | read-only MySQL user). Null = the app's default connection. Conversations
+    | and logs always stay on the default connection.
+    */
+    'connection' => env('NOVA_AI_REPORT_DB_CONNECTION'),
 
     /*
     |--------------------------------------------------------------------------

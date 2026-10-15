@@ -76,6 +76,7 @@ class BiAgentController extends Controller
 
         return response()->stream(function () use ($conversation, $data) {
             ignore_user_abort(false);
+            set_time_limit((int) config('nova-ai-report.max_run_seconds', 1800));
 
             $emit = function (string $event, array $payload) {
                 echo "event: {$event}\n";
@@ -134,7 +135,7 @@ class BiAgentController extends Controller
                 'reasoning' => config('nova-ai-report.models.reasoning'),
             ],
             'default_tier'   => config('nova-ai-report.default_tier', 'primary'),
-            'has_kpi_tables' => Schema::hasTable('kpi_daily_sales'),
+            'has_kpi_tables' => Schema::connection(config('nova-ai-report.connection'))->hasTable('kpi_daily_sales'),
         ]);
     }
 

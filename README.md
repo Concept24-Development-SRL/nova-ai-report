@@ -46,11 +46,19 @@ php artisan db:seed --class="Concept24\NovaAiReport\Database\Seeders\AiReportPro
 | Key | Env var | Default |
 |-----|---------|---------|
 | `openrouter.api_key` | `OPENROUTER_API_KEY` | — |
-| `default_model` | `NOVA_AI_REPORT_DEFAULT_MODEL` | `~anthropic/claude-sonnet-latest` |
+| `default_model` | `NOVA_AI_REPORT_DEFAULT_MODEL` | `~anthropic/claude-opus-latest` |
 | `models.primary` | `NOVA_AI_REPORT_MODEL_PRIMARY` | `~anthropic/claude-sonnet-latest` |
 | `models.fast` | `NOVA_AI_REPORT_MODEL_FAST` | `google/gemini-3-flash-preview` |
 | `models.reasoning` | `NOVA_AI_REPORT_MODEL_REASONING` | `~anthropic/claude-opus-latest` |
-| `max_tool_iterations` | `NOVA_AI_REPORT_MAX_TOOL_ITERATIONS` | `15` |
+| `max_tool_iterations` | `NOVA_AI_REPORT_MAX_TOOL_ITERATIONS` | `60` |
+| `max_tokens` | `NOVA_AI_REPORT_MAX_TOKENS` | `32000` |
+| `reasoning_effort` | `NOVA_AI_REPORT_REASONING_EFFORT` | `medium` |
+| `brief_reasoning_effort` | `NOVA_AI_REPORT_BRIEF_REASONING_EFFORT` | `high` (briefuri cu ≥3 puncte) |
+| `brief_max_tokens` | `NOVA_AI_REPORT_BRIEF_MAX_TOKENS` | `64000` |
+| `max_continuations` | `NOVA_AI_REPORT_MAX_CONTINUATIONS` | `3` (răspuns tăiat la `max_tokens` → continuare automată) |
+| `stream_retries` / `stream_retry_delay` | `NOVA_AI_REPORT_STREAM_RETRIES` / `…_RETRY_DELAY` | `2` / `5` s (erorile 400–404/413 nu se reiau) |
+| `max_run_seconds` | `NOVA_AI_REPORT_MAX_RUN_SECONDS` | `1800` (ridică limita Octane de 30 s pe stream) |
+| `connection` | `NOVA_AI_REPORT_DB_CONNECTION` | conexiunea implicită (BI pe altă bază) |
 | `cache_ttl` | `NOVA_AI_REPORT_CACHE_TTL` | `300` |
 | `rate_limit` | `NOVA_AI_REPORT_RATE_LIMIT` | `30,1` |
 
@@ -220,6 +228,7 @@ All component styles in `resources/css/tool.css` using `--ai-*` CSS variables sc
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.5.0 | 2026-10-15 | Briefuri mari în etape: protocol de acoperire (tabel „Acoperire”), reasoning effort high + 64K pentru briefuri, continuare automată la `max_tokens`, o trecere de completare pentru punctele neverificate, sinteză la epuizarea pașilor, retry la erori de rețea, heartbeat SSE la 10 s, `max_run_seconds`; fix pierdere text lângă emoji (✅) și tokeni „0”; conexiune BI configurabilă; model implicit Opus latest |
 | 1.4.13 | 2026-10-13 | Kimi (latest) grupat sub furnizorul Moonshot, alături de Kimi K2 |
 | 1.4.12 | 2026-10-13 | Modele: aliasuri „latest” Gemini Flash, Gemini Pro și Kimi (Moonshot AI) |
 | 1.4.11 | 2026-10-13 | Modele: aliasuri OpenRouter „latest” pentru OpenAI (Astra, Sol, Terra, Mini), Anthropic (Sonnet, Opus, Fable) și xAI (Grok); implicit Sonnet/Opus latest |

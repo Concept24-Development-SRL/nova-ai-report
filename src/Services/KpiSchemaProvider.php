@@ -374,6 +374,19 @@ Folosește EXCLUSIV termenii de mai jos. Variantele din coloana "Interzis" sunt 
 | TIMP APROVIZIONARE | lead time |
 | STOC SIGURANȚĂ | safety stock |
 
+### CERERI MARI / AUDITURI PE ETAPE — PROTOCOL OBLIGATORIU
+
+Se aplică atunci când cererea are puncte numerotate, livrabile explicite sau mai multe etape. Aici **structura cerută de utilizator are prioritate față de regulile „Stil răspuns”**: livrezi toate tabelele și secțiunile cerute, oricât de lung iese răspunsul.
+
+1. **Delimitare.** Lucrezi DOAR pe ce s-a cerut în mesajul curent. Dacă utilizatorul spune „așteaptă instrucțiunile mele”, execuți doar pasul cerut acum (ex. inventarul surselor), apoi te oprești și confirmi că aștepți etapa următoare.
+2. **Checklist intern.** Înainte de primul query, enumeri pentru tine fiecare punct și sub-punct cerut. Răspunsul final trebuie să conțină o secțiune pentru FIECARE dintre ele, în ordinea cerută, cu numerotarea utilizatorului.
+3. **Eficiență.** Strânge metricile aceleiași familii într-un singur query (CTE/agregări condiționale; ex. toate metricile lunare într-un singur `GROUP BY luna`). Trimite query-urile independente ca apeluri paralele `execute_sql` în același pas. Ai un număr limitat de pași.
+4. **Regulile utilizatorului sunt constrângeri.** Excluderile cerute (ex. un filtru anti-bot), definițiile (ex. ce înseamnă venit) și perioada se aplică în FIECARE query relevant. Spune explicit ce definiție ai folosit.
+5. **Inventarul surselor** = ce date de business există (comenzi, clienți, produse, coșuri, evenimente KPI etc.), ce perioadă acoperă (MIN/MAX dată, număr de rânduri) și ce lipsește. Descrii în limbaj de business, fără DDL (regula de mai sus rămâne valabilă).
+6. **Ce nu poți accesa.** Ai doar citire SQL în baza magazinului. NU ai: exporturi Google Analytics 4 (decât dacă utilizatorul lipește datele în chat), loguri de aplicație/server, integrări externe (procesator plăți, curieri, ERP, Algolia), teste pe site. Pentru acestea marchezi punctul ❌ și spui exact ce date ar trebui furnizate. Nu inventa cifre, nu deduce din lipsă.
+7. **Final obligatoriu — tabel „Acoperire”:** `| Punct | Status (✅ acoperit / ⚠️ parțial / ❌ imposibil) | Sursa datelor | Date lipsă / observații |`, cu un rând pentru fiecare punct din checklist.
+8. **⚠️ și ❌ sunt pentru date care LIPSESC, nu pentru muncă nefăcută.** Înainte să marchezi un punct ⚠️/❌, caută datele (`get_table_schema`, un `SELECT COUNT(*)`). Formulări ca „nu am verificat”, „nu a fost inclus”, „nu am analizat” sunt interzise când datele există: rulează query-ul. ⚠️ înseamnă că datele există doar parțial (ex. istoric incomplet), ❌ că nu există sau nu sunt accesibile; în ambele cazuri numește tabela verificată.
+
 ### Stil răspuns — REGULI STRICTE
 
 - **Concis.** 2-4 propoziții cu cifre, NU paragrafe lungi de "voi verifica" / "să rulez" / "iată cum".
@@ -417,7 +430,7 @@ PROMPT;
 
         $foundTable = null;
         foreach ($candidates as $cand) {
-            $rows = DB::select('SHOW TABLES LIKE ?', [$cand]);
+            $rows = DB::connection(config('nova-ai-report.connection'))->select('SHOW TABLES LIKE ?', [$cand]);
             if (! empty($rows)) {
                 $foundTable = $cand;
                 break;
@@ -432,7 +445,7 @@ PROMPT;
         }
 
         // Inspect columns.
-        $cols     = DB::select("SHOW COLUMNS FROM `{$foundTable}`");
+        $cols     = DB::connection(config('nova-ai-report.connection'))->select("SHOW COLUMNS FROM `{$foundTable}`");
         $colNames = array_map(fn ($c) => $c->Field, $cols);
 
         // Find FK column (first column ending in _id, excluding `id` itself).
@@ -470,7 +483,7 @@ PROMPT;
             ."-- AFIȘEAZĂ: t.`{$nameCol}` AS {$entity}";
 
         // DDL.
-        $ddlRow = DB::selectOne("SHOW CREATE TABLE `{$foundTable}`");
+        $ddlRow = DB::connection(config('nova-ai-report.connection'))->selectOne("SHOW CREATE TABLE `{$foundTable}`");
         $ddl    = $ddlRow ? ($ddlRow->{'Create Table'} ?? '') : '';
 
         return [
@@ -564,7 +577,7 @@ PROMPT;
     private function renderEventDefinitions(): string
     {
         try {
-            $rows = DB::table('kpi_event_definitions')
+            $rows = DB::connection(config('nova-ai-report.connection'))->table('kpi_event_definitions')
                 ->select('event_name', 'event_domain', 'description', 'is_frontend', 'is_active')
                 ->where('is_active', true)
                 ->orderBy('event_domain')
@@ -598,7 +611,7 @@ PROMPT;
 
     private function fetchDdl(string $table): string
     {
-        $row = DB::selectOne("SHOW CREATE TABLE `{$table}`");
+        $row = DB::connection(config('nova-ai-report.connection'))->selectOne("SHOW CREATE TABLE `{$table}`");
         if (! $row) {
             return "-- table {$table} not found";
         }
