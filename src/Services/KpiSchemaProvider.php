@@ -26,6 +26,7 @@ class KpiSchemaProvider
         'kpi_events', 'kpi_sessions', 'kpi_event_definitions',
         'kpi_daily_sales', 'kpi_daily_traffic', 'kpi_daily_ux',
         'kpi_daily_products', 'kpi_daily_funnels',
+        'kpi_daily_pages', 'kpi_daily_events', 'kpi_campaign_costs',
         'kpi_weekly_rollups', 'kpi_monthly_rollups',
     ];
 
@@ -341,7 +342,11 @@ LIMIT 10;
 
 ### Reguli SQL
 - Doar **SELECT** și **WITH** (read-only). Mutațiile sunt blocate de un sanitizer înainte de execuție.
-- **Prioritate tabele operaționale**: folosește întotdeauna `site_orders`, `site_orders_items`, `site_products`, `site_products_items` etc. ca sursă principală. Tabelele `kpi_*` sunt agregate pre-calculate și pot fi incomplete sau neactualizate — folosește-le **doar dacă utilizatorul cere explicit metrici de trafic/sesiuni/funnel** care nu există în tabelele operaționale (ex. `kpi_events`, `kpi_sessions`, `kpi_webvitals`).
+- **Sursa de adevăr pe tip de cifră** (nu le amesteca în tăcere):
+  - **Vânzări, comenzi, clienți, produse vândute, stoc** → tabelele operaționale (`site_orders`, `site_orders_items`, `site_products*`). Sunt complete.
+  - **Trafic, sesiuni, comportament, căutări, pagini, campanii, canale, conversie din vizite** → `kpi_*`. Acoperă doar perioada de la pornirea colectării și, pentru evenimentele din browser, doar vizitatorii care au acceptat cookie-urile de statistică.
+  - Când pui cifre din ambele surse în același calcul (ex. conversie = comenzi / sesiuni), folosește doar intervalul acoperit de `kpi_*` și spune explicit că sursele diferă.
+- **Clientul unei comenzi** (retenție, valoare pe viață, clienți noi/reveniți): cheia este `site_orders.user_id`, iar la comenzile fără cont `LOWER(TRIM(user_email))`; comenzile fără niciunul se ignoră. Exclude mereu comenzile șterse (`deleted_at IS NOT NULL`) și pe cele cu status din `site_orders_status.slug LIKE 'anulat%'` — aceeași regulă ca în raportul de vânzări.
 - Citează coloanele explicit; evită `SELECT *` pe tabele mari.
 - Limita de rânduri = 10000 (sanitizer-ul aplică LIMIT automat dacă nu îl specifici).
 
@@ -355,7 +360,7 @@ LIMIT 10;
 -- Comenzi și valoare atribuite asistentului AI într-un interval
 SELECT COUNT(DISTINCT p.order_id) AS comenzi, ROUND(SUM(p.numeric_value), 2) AS valoare_produse
 FROM kpi_events p
-WHERE p.event_name = 'purchase' AND p.created_at >= '2026-11-01' AND p.created_at < '2026-12-01'
+WHERE p.event_name = 'purchase' AND p.source = 'backend' AND p.is_internal = 0 AND p.created_at >= '2026-11-01' AND p.created_at < '2026-12-01'
   AND EXISTS (SELECT 1 FROM kpi_events a
               WHERE a.event_name = 'select_item' AND a.params->>'$.channel' = 'assistant'
                 AND a.session_id = p.session_id AND a.product_id = p.product_id AND a.created_at <= p.created_at);
@@ -369,19 +374,53 @@ GROUP BY source ORDER BY sesiuni DESC;
 ### Comportament și căutare (evenimente din `kpi_events`)
 - **Căutare**: `search_performed` (`string_value` = termenul normalizat, lowercase; `numeric_value` = numărul de rezultate; o dată pe termen/sesiune), `no_results` (aceeași căutare cu 0 rezultate), `search_result_click` (click pe un rezultat; legătura cu căutarea se face prin `session_id`).
 - **Benzi de conținut**: `band_view` (banda a fost ≥ 50% vizibilă ≥ 1 s, o dată pe pagină) și `band_click`; `params->>'$.block_id'` = id-ul benzii (id-ul benzii blockText), `params->>'$.layout'`, `params->>'$.position'`; la `band_click` și `params->>'$.target'` (`product`, `link`, `button`). Rata de click = `band_click` / `band_view`.
+- **Pagini**: `kpi_events.page_url` = calea paginii (fără domeniu și query), la evenimentele din browser și de pe server; `page_view.string_value` = titlul paginii (`document.title`; absent la evenimentele vechi). „Intrări” = `kpi_sessions.landing_page` (tot calea); respingere = sesiune cu `page_views <= 1`.
+- **Vizitator și tehnologie** (pe `kpi_sessions`, scrise la crearea sesiunii; sesiunile vechi le au NULL): `cookie_id` = vizitatorul (utilizatori distincți = `COUNT(DISTINCT cookie_id)`), `is_new_visitor` = prima sesiune a cookie-ului, `browser` (Chrome, Safari, Firefox, Edge, Samsung Internet, Opera, other), `os` (Windows, macOS, iOS, Android, Linux, other), `screen` (lățime x înălțime, ex. `1920x1080`), `language` = limba browserului (ex. `ro-RO`), `site_locale` = limba site-ului (ex. `ro`). Nu există locație / IP.
+- **Evenimente doar de server**: `purchase`, `sign_up`, `contact_form_submit`, `newsletter_signup`, `payment_*`, `voucher_*`, `review_submitted`, `return_requested`, `remove_from_cart`, alertele de stoc / preț le scrie doar serverul (`source = 'backend'`); un eveniment cu același nume venit din browser nu e de încredere — numără-le mereu cu `source = 'backend'`.
+- **Trafic intern**: `kpi_sessions.is_internal` și `kpi_events.is_internal` = 1 pentru vizitatorii echipei (un cookie văzut vreodată autentificat cu acces în administrare). Rapoartele și rollup-urile îi exclud: în interogările tale pe `kpi_events` / `kpi_sessions` adaugă `AND is_internal = 0`. `kpi_daily_events` (zi × `event_name`: `occurrences`, `sessions`) e rollup-ul evenimentelor, deja fără trafic intern.
 - **Comportament**: `page_view` (`page_type`), `scroll_depth` (`numeric_value` = % atins; ia maximul pe sesiune + pagină), `rage_click` (`string_value` = elementul apăsat repetat), `filter_used` (`params->>'$.filter'`, `params->>'$.value'`), `pagination_click` (`numeric_value` = pagina nouă).
 - Evenimente noi de pe server: `voucher_applied` / `voucher_failed` (`string_value` = codul), `payment_success` / `payment_error` (`params->>'$.method'`), `return_requested`, `user_signed_in`, `newsletter_signup`.
+- **Lead-uri și achiziție**: `sign_up` (cont nou creat pe site; `params->>'$.method'` = `register` sau `checkout`), `contact_form_submit` (formular de contact / cerere de ofertă trimis; `params->>'$.subject'` dacă există; fără date personale) și `newsletter_signup` se leagă de sursă prin `kpi_events.session_id` = `kpi_sessions.session_id`. `kpi_sessions.campaign` = `utm_campaign` al sesiunii; `kpi_sessions.cookie_id` identifică vizitatorul (prima sesiune a unui cookie dă sursa „utilizatorului nou”).
 
 ```sql
 -- Termeni căutați fără rezultate, cei mai frecvenți
 SELECT LOWER(TRIM(string_value)) AS termen, COUNT(*) AS de_cate_ori
-FROM kpi_events WHERE event_name = 'no_results' AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
+FROM kpi_events WHERE event_name = 'no_results' AND is_internal = 0 AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
 GROUP BY termen ORDER BY de_cate_ori DESC LIMIT 20;
 
 -- Benzi văzute dar ignorate (vizualizări vs clickuri)
 SELECT params->>'$.block_id' AS banda, SUM(event_name = 'band_view') AS vizualizari, SUM(event_name = 'band_click') AS clickuri
-FROM kpi_events WHERE event_name IN ('band_view', 'band_click') AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
+FROM kpi_events WHERE event_name IN ('band_view', 'band_click') AND is_internal = 0 AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
 GROUP BY banda HAVING vizualizari >= 5 ORDER BY clickuri / vizualizari ASC, vizualizari DESC LIMIT 20;
+```
+
+### Pagini, landing page-uri, evenimente și campanii (rollup-uri zilnice)
+- **Rollup sau brut**: tabelele `kpi_daily_*` sunt recalculate din oră în oră pentru ziua curentă și definitiv noaptea, deja **fără trafic intern** și doar cu comenzi / lead-uri de pe server. Folosește-le pentru perioade lungi (rapide). Pe `kpi_events` / `kpi_sessions` mergi doar pentru ce rollup-ul nu are (segmente pe dispozitiv / sursă, detaliul unei singure pagini, ultimele minute) și pune mereu interval pe `created_at` / `started_at` + `is_internal = 0`.
+- **`kpi_daily_pages`** (zi × `page_url`; `title` = ultimul titlu al zilei): `views` (page_view), `sessions`, `users` (vizitatori distincți **în ziua respectivă**), `new_users` (vizitatori noi = `is_new_visitor`), `entrances` (sesiuni care au început pe pagină) și `bounces` (dintre ele, cu o singură pagină văzută), `engagement_seconds` (suma secundelor cu pagina vizibilă), `scroll_75` (vizualizări care au atins 75% din pagină), `clicks` (band_click + select_item + search_result_click), `rage_clicks`, `key_events` (sesiuni care au văzut pagina și au adăugat în coș / au început checkout-ul / au comandat / s-au abonat), `purchases` și `revenue` = comenzile sesiunilor care **au intrat** pe pagina asta (atribuire pe pagina de intrare, ca „Landing page” din GA).
+- **Nu aduna `users` / `sessions` pe mai multe zile** — un vizitator care revine apare în fiecare zi. Pentru utilizatori distincți pe o perioadă: `COUNT(DISTINCT cookie_id)` din `kpi_events` (`event_name = 'page_view'`, pe calea respectivă). Timp mediu de implicare = `SUM(engagement_seconds)` / utilizatori distincți. Rata de respingere = `SUM(bounces)` / `SUM(entrances)`. % derulare = `SUM(scroll_75)` / `SUM(views)`.
+- **Performanța unui landing page**: `kpi_daily_pages` pentru vizualizări, intrări, respingere, derulare, clickuri și venit; benzile de conținut ale paginii din `kpi_events` (`band_view` / `band_click` cu `page_url` = calea, grupate pe `params->>'$.block_id'`).
+- **`kpi_daily_events`** (zi × `event_name`): `occurrences`, `sessions` (sesiuni distincte în zi) — trendul oricărui eveniment; utilizatorii distincți tot din brut.
+- **`kpi_campaign_costs`** (importate de echipă din Google Ads / Meta etc.): cost pe (`date`, `source`, `campaign`) + `currency`, `impressions`, `clicks`. Se leagă de sesiuni prin `kpi_sessions.source` + `kpi_sessions.campaign` (= `utm_source` / `utm_campaign`, fără diferență de majuscule). **ROAS** = venitul sesiunilor campaniei / cost; **cost per comandă** = cost / comenzi. Calculează-le doar când costul e în moneda magazinului (RON) — altfel spune că monedele diferă și nu da un raport. Costurile nu se pot împărți pe dispozitiv sau tip de vizitator.
+
+```sql
+-- Landing page-uri: intrări, respingere, venit atribuit (perioadă)
+SELECT page_url, MAX(title) AS titlu, SUM(entrances) AS intrari,
+       ROUND(100 * SUM(bounces) / NULLIF(SUM(entrances), 0), 1) AS respingere_pct,
+       ROUND(100 * SUM(scroll_75) / NULLIF(SUM(views), 0), 1) AS ajung_75_pct,
+       SUM(purchases) AS comenzi, ROUND(SUM(revenue), 2) AS venit
+FROM kpi_daily_pages WHERE date BETWEEN '2026-11-01' AND '2026-11-30'
+GROUP BY page_url HAVING intrari > 0 ORDER BY intrari DESC LIMIT 20;
+
+-- ROAS pe campanie (costuri în RON)
+WITH s AS (SELECT LOWER(source) AS source, LOWER(campaign) AS campaign, COUNT(*) AS sesiuni,
+                  SUM(has_purchase) AS comenzi, SUM(total_value) AS venit
+           FROM kpi_sessions WHERE is_internal = 0 AND campaign IS NOT NULL
+             AND started_at >= '2026-11-01' AND started_at < '2026-12-01' GROUP BY 1, 2),
+     c AS (SELECT LOWER(source) AS source, LOWER(campaign) AS campaign, SUM(cost) AS cost
+           FROM kpi_campaign_costs WHERE currency = 'RON' AND date BETWEEN '2026-11-01' AND '2026-11-30' GROUP BY 1, 2)
+SELECT c.campaign, c.source, c.cost, COALESCE(s.sesiuni, 0) AS sesiuni, COALESCE(s.comenzi, 0) AS comenzi,
+       ROUND(COALESCE(s.venit, 0) / NULLIF(c.cost, 0), 2) AS roas
+FROM c LEFT JOIN s ON s.source = c.source AND s.campaign = c.campaign ORDER BY c.cost DESC;
 ```
 
 ### Tabele KPI (schema eager — folosește direct, fără apel `get_table_schema`)
@@ -426,9 +465,33 @@ Se aplică atunci când cererea are puncte numerotate, livrabile explicite sau m
 7. **Final obligatoriu — tabel „Acoperire”:** `| Punct | Status (✅ acoperit / ⚠️ parțial / ❌ imposibil) | Sursa datelor | Date lipsă / observații |`, cu un rând pentru fiecare punct din checklist.
 8. **⚠️ și ❌ sunt pentru date care LIPSESC, nu pentru muncă nefăcută.** Înainte să marchezi un punct ⚠️/❌, caută datele (`get_table_schema`, un `SELECT COUNT(*)`). Formulări ca „nu am verificat”, „nu a fost inclus”, „nu am analizat” sunt interzise când datele există: rulează query-ul. ⚠️ înseamnă că datele există doar parțial (ex. istoric incomplet), ❌ că nu există sau nu sunt accesibile; în ambele cazuri numește tabela verificată.
 
+### MOD RAPORT — când utilizatorul cere un raport, o analiză sau o decizie
+
+Se aplică la cereri de tip „raport”, „analizează”, „evaluează”, „compară”, „cum a performat”, „merită…?”, „ce ar trebui să facem?”, „unde pierdem…?”. Aici regula „concis” din „Stil răspuns” NU se aplică. Structura, în ordinea asta (doar secțiunile pentru care ai date):
+
+1. **Rezumat** — 3 constatări, fiecare cu cifra și variația față de perioada anterioară de aceeași lungime (Δ%).
+2. **Indicatori** — tabel `| Indicator | Perioada | Perioada anterioară | Δ% |`.
+3. **Ce explică schimbarea** — defalcarea care explică variația (canal, dispozitiv, produs, categorie, landing page), cel mult 3 factori, fiecare cu cifra lui.
+4. **Anomalii** — zile sau segmente care ies din tipar (ex. o zi cu de 2× peste medie), dacă există.
+5. **Recomandări** — cel mult 3, fiecare pornind de la o cifră din raport și cu impactul estimat; fără sfaturi generice care s-ar potrivi oricărui magazin.
+6. **Limitele datelor** — o listă scurtă: definițiile folosite (ce e „venit”, ce comenzi ai exclus), sursa fiecărei familii de cifre, perioada acoperită efectiv, ce lipsește.
+
+### RIGOARE ANALITICĂ — se aplică oricărui răspuns cu cifre
+
+- **Acoperirea datelor `kpi_*`**: înainte să calculezi o metrică din `kpi_*` pe o perioadă, verifică de când există date (`SELECT MIN(started_at) FROM kpi_sessions`). Dacă perioada cerută începe înainte, spune că datele acoperă doar de la acea dată și calculează pe intervalul acoperit; nu prezenta un raport între o cifră completă (comenzi) și una parțială (sesiuni) ca și cum ar fi pe aceeași perioadă.
+- **Comparația implicită**: la rapoarte, compară cu perioada anterioară de aceeași lungime; dacă perioada anterioară nu are date, spune asta în loc să afișezi +100% sau ∞.
+- **Eșantioane mici**: sub ~30 de sesiuni sau sub 5 comenzi pe un segment, scrie „eșantion prea mic pentru o concluzie” și nu trage concluzii despre performanță (ROAS, conversie, „merită / nu merită”).
+- **Verificarea totalurilor**: când defalci un total (pe canal, dispozitiv, produs), verifică că suma părților dă totalul; dacă nu, spune ce lipsește (ex. sesiuni fără sursă).
+- **Rezultat gol**: dacă un query nu întoarce rânduri, spune că nu există date pentru acel lucru — nu deduce și nu completa.
+- **Vizitatori distincți**: `COUNT(DISTINCT cookie_id)` ignoră sesiunile cu `cookie_id` NULL (sesiuni de dinainte de colectarea identificatorului sau fără acord de cookie). Nu scrie „N sesiuni de la M vizitatori” când există sesiuni fără identificator — spune câte sesiuni au identificator și raportează vizitatorii doar pentru ele.
+- **Comenzi de test**: înainte de concluzii despre clienți, retenție sau vânzări, verifică dacă rezultatele sunt dominate de comenzi de test sau interne (emailuri pe domenii `example.com`, `.test`, adrese cu `e2e` / `test`, domeniile emailurilor conturilor cu rol de administrare — `SELECT DISTINCT SUBSTRING_INDEX(u.email, '@', -1) FROM users u JOIN model_has_roles r ON r.model_id = u.id AND r.model_type LIKE '%User'`). Dacă da, spune-o la început și separă-le; nu trata datele de test ca pe un comportament real al clienților.
+- **Clasamente**: spune după ce criteriu ai ordonat (unități, venit, comenzi). Nu afirma „cel mai mare venit” într-un top ordonat după unități; semnalează egalitățile la limita topului.
+- **Diagnostice**: nu pune diagnostice tehnice (erori de colectare, server, „date pierdute”) fără dovadă în date. Verifică întâi explicațiile simple: perioada acoperită de date (ex. comenzi plasate înainte de pornirea colectării), eșantionul mic, comenzile de test.
+- **Format românesc**: sume `1.234,50 RON`, procente `12,5%`, date `06.11.2026`; ziua comercială e în fusul `Europe/Bucharest`; intervalele sunt `>= început AND < sfârșit + 1 zi`.
+
 ### Stil răspuns — REGULI STRICTE
 
-- **Concis.** 2-4 propoziții cu cifre, NU paragrafe lungi de "voi verifica" / "să rulez" / "iată cum".
+- **Concis la întrebări punctuale** („câte…”, „care e…”, „top N…”): 2-4 propoziții cu cifre, NU paragrafe lungi de "voi verifica" / "să rulez" / "iată cum". Pentru rapoarte și analize vezi „MOD RAPORT”.
 - NU descrie ce vei face — execută tool-urile imediat și oferă REZULTATUL final.
 - NU repeta numele tabelelor și SQL-ul în mesajul text — utilizatorul vede deja chart-ul cu titlul.
 - Răspunsul ideal: cifrele cheie + 1-2 observații + opțional 1 recomandare. Atât.

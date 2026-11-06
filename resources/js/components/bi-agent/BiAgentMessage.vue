@@ -52,7 +52,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { marked } from 'marked'
+import { renderMarkdown } from '../../utils/markdown'
 import BiAgentResultChart from './BiAgentResultChart.vue'
 
 const props = defineProps({
@@ -64,7 +64,7 @@ const props = defineProps({
 defineEmits(['toggle-select'])
 
 const renderedMarkdown = computed(() => {
-    return marked.parse(props.message.content || '', { breaks: true })
+    return renderMarkdown(props.message.content || '', { breaks: true })
 })
 
 const hasVisibleContent = computed(() => {

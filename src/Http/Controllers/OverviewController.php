@@ -4,13 +4,14 @@ namespace Concept24\NovaAiReport\Http\Controllers;
 
 use App\Modules\Kpi\Models\KpiDailySales;
 use App\Modules\Kpi\Models\KpiDailyTraffic;
+use Carbon\Carbon;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
+use Concept24\NovaAiReport\Http\Support\KpiQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Carbon\Carbon;
 
 class OverviewController extends Controller
 {
@@ -140,15 +141,16 @@ class OverviewController extends Controller
     {
         $range = [$from->toDateTimeString(), $to->toDateTimeString()];
 
-        $clicks = (int) DB::table('kpi_events')
+        $clicks = (int) KpiQuery::events()
             ->where('event_name', 'select_item')
             ->whereRaw("params->>'$.channel' = ?", ['assistant'])
             ->whereBetween('created_at', $range)
             ->distinct()
             ->count('session_id');
 
-        $attributed = DB::table('kpi_events as p')
+        $attributed = KpiQuery::events('p')
             ->where('p.event_name', 'purchase')
+            ->where('p.source', 'backend')
             ->whereBetween('p.created_at', $range)
             ->whereExists(function ($q) {
                 $q->select(DB::raw(1))
@@ -172,7 +174,7 @@ class OverviewController extends Controller
     /** @return array{sessions: int, conversions: int, revenue: float, by_source: array<int, array{source: string, sessions: int}>} */
     private function aiTrafficStats(Carbon $from, Carbon $to): array
     {
-        $base = fn () => DB::table('kpi_sessions')
+        $base = fn () => KpiQuery::sessions()
             ->where('medium', 'ai')
             ->whereBetween('started_at', [$from->toDateTimeString(), $to->toDateTimeString()]);
 

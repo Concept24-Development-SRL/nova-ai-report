@@ -133,6 +133,7 @@ return [
             'kpi_events', 'kpi_sessions', 'kpi_event_definitions',
             'kpi_daily_sales', 'kpi_daily_traffic', 'kpi_daily_ux',
             'kpi_daily_products', 'kpi_daily_funnels',
+            'kpi_daily_pages', 'kpi_daily_events', 'kpi_campaign_costs',
             'kpi_weekly_rollups', 'kpi_monthly_rollups',
             'kpi_webvitals', 'kpi_customer_rfm',
             'site_orders', 'site_orders_items',

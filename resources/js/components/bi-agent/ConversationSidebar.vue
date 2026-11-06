@@ -19,7 +19,7 @@
                     class="px-3 py-2 cursor-pointer flex items-center gap-2"
                     :class="c.id === activeId
                         ? 'bg-primary-50 dark:bg-gray-800'
-                        : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'"
+                        : 'hover:bg-gray-50 dark:hover:bg-gray-800'"
                     @click="$emit('select', c.id)"
                 >
                     <div class="min-w-0 flex-1">

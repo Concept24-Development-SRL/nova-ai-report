@@ -19,7 +19,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { marked } from 'marked'
+import { renderMarkdown } from '../../utils/markdown'
 
 const props = defineProps({ markdown: { type: String, default: '' } })
 
@@ -27,7 +27,7 @@ const sections = computed(() => {
     const blocks = props.markdown.split(/^##\s+/m).filter(Boolean)
     return blocks.map(b => {
         const [titleLine, ...rest] = b.split('\n')
-        return { title: titleLine.trim(), html: marked.parse(rest.join('\n')) }
+        return { title: titleLine.trim(), html: renderMarkdown(rest.join('\n')) }
     })
 })
 

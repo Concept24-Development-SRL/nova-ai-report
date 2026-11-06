@@ -21,7 +21,7 @@
                 <tr
                     v-for="(row, index) in rows"
                     :key="index"
-                    class="border-b border-gray-100 dark:border-gray-700/60 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors"
+                    class="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
                     <td class="px-4 py-2.5 nar-text-strong font-medium">
                         {{ row.label }}

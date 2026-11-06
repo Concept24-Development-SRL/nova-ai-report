@@ -2,8 +2,12 @@
 
 namespace Concept24\NovaAiReport\Http\Controllers;
 
+use App\Modules\Kpi\Aggregators\UxAggregator;
 use App\Modules\Kpi\Models\KpiDailyUx;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
+use Concept24\NovaAiReport\Http\Support\KpiQuery;
+use Concept24\NovaAiReport\Http\Support\Segment;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -20,18 +24,23 @@ class UxController extends Controller
         $previous = $this->aggregatePeriod($compareFrom->toDateString(), $compareTo->toDateString());
 
         $curEvents    = (int) ($current->total_events ?? 0);
-        $curSessions  = (int) ($current->total_unique_sessions ?? 0);
+        $curSessions  = $this->sessionsIn($from->toDateString(), $to->toDateString());
         $prevEvents   = (int) ($previous->total_events ?? 0);
-        $prevSessions = (int) ($previous->total_unique_sessions ?? 0);
+        $prevSessions = $this->sessionsIn($compareFrom->toDateString(), $compareTo->toDateString());
 
         $cur  = $this->eventStats($from->toDateString(), $to->toDateString());
         $prev = $this->eventStats($compareFrom->toDateString(), $compareTo->toDateString());
 
-        $series = KpiDailyUx::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->selectRaw('date, SUM(occurrences) AS total_events, SUM(unique_sessions) AS unique_sessions')
-            ->groupBy('date')
-            ->orderBy('date')
+        $segmented = Segment::current()->active();
+        $raw       = fn () => $this->segmentedUx($from->toDateString(), $to->toDateString());
+
+        $series = ($segmented
+            ? $raw()->selectRaw('DATE(created_at) AS date, COUNT(*) AS total_events, COUNT(DISTINCT session_id) AS unique_sessions')->groupBy('date')->orderBy('date')
+            : KpiDailyUx::query()
+                ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+                ->selectRaw('date, SUM(occurrences) AS total_events, SUM(unique_sessions) AS unique_sessions')
+                ->groupBy('date')
+                ->orderBy('date'))
             ->get()
             ->map(fn ($row) => [
                 'date'            => $row->date instanceof \DateTimeInterface ? $row->date->format('Y-m-d') : $row->date,
@@ -41,11 +50,19 @@ class UxController extends Controller
             ->values()
             ->all();
 
-        $breakdownEvents = KpiDailyUx::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->selectRaw('event_name, SUM(occurrences) AS occurrences, SUM(unique_sessions) AS unique_sessions')
-            ->groupBy('event_name')
-            ->orderByRaw('SUM(occurrences) DESC')
+        // „Sesiuni unice”: sesiunile distincte din kpi_sessions (suma `unique_sessions` pe evenimente din rollup ar număra
+        // aceeași sesiune la fiecare tip de eveniment).
+        $sessionsByDay = KpiQuery::sessions(segment: true)->whereBetween('started_at', [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s.v')])
+            ->selectRaw('DATE(started_at) AS day, COUNT(*) AS n')->groupBy('day')->pluck('n', 'day');
+        $series = array_map(fn (array $row): array => ['unique_sessions' => (int) ($sessionsByDay[$row['date']] ?? 0)] + $row, $series);
+
+        $breakdownEvents = ($segmented
+            ? $raw()->selectRaw('event_name, COUNT(*) AS occurrences, COUNT(DISTINCT session_id) AS unique_sessions')->groupBy('event_name')->orderByRaw('COUNT(*) DESC')
+            : KpiDailyUx::query()
+                ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+                ->selectRaw('event_name, SUM(occurrences) AS occurrences, SUM(unique_sessions) AS unique_sessions')
+                ->groupBy('event_name')
+                ->orderByRaw('SUM(occurrences) DESC'))
             ->limit(10)
             ->get()
             ->map(fn ($row) => [
@@ -56,11 +73,13 @@ class UxController extends Controller
             ->values()
             ->all();
 
-        $breakdownPageTypes = KpiDailyUx::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->selectRaw('page_type, SUM(occurrences) AS occurrences, SUM(unique_sessions) AS unique_sessions')
-            ->groupBy('page_type')
-            ->orderByRaw('SUM(occurrences) DESC')
+        $breakdownPageTypes = ($segmented
+            ? $raw()->selectRaw('page_type, COUNT(*) AS occurrences, COUNT(DISTINCT session_id) AS unique_sessions')->groupBy('page_type')->orderByRaw('COUNT(*) DESC')
+            : KpiDailyUx::query()
+                ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+                ->selectRaw('page_type, SUM(occurrences) AS occurrences, SUM(unique_sessions) AS unique_sessions')
+                ->groupBy('page_type')
+                ->orderByRaw('SUM(occurrences) DESC'))
             ->get()
             ->map(fn ($row) => [
                 'page_type'       => $row->page_type,
@@ -80,6 +99,7 @@ class UxController extends Controller
                 'rage_clicks'              => ['current' => $cur['rage'],   'previous' => $prev['rage'],   'delta_pct' => DateRangeRequest::delta($cur['rage'], $prev['rage'])],
                 'menu_opens'               => ['current' => $cur['menu'],   'previous' => $prev['menu'],   'delta_pct' => DateRangeRequest::delta($cur['menu'], $prev['menu'])],
             ],
+            'segmented'            => $segmented,
             'series'               => $series,
             'breakdown_events'     => $breakdownEvents,
             'breakdown_page_types' => $breakdownPageTypes,
@@ -95,10 +115,9 @@ class UxController extends Controller
      */
     private function eventStats(string $from, string $to): array
     {
-        $occurrences = fn (string $event): int => (int) KpiDailyUx::query()
-            ->whereBetween('date', [$from, $to])
-            ->where('event_name', $event)
-            ->sum('occurrences');
+        $occurrences = fn (string $event): int => Segment::current()->active()
+            ? (int) $this->segmentedUx($from, $to)->where('event_name', $event)->count()
+            : (int) KpiDailyUx::query()->whereBetween('date', [$from, $to])->where('event_name', $event)->sum('occurrences');
 
         return [
             'scroll' => $this->scrollReach75("{$from} 00:00:00", "{$to} 23:59:59.999"),
@@ -115,9 +134,9 @@ class UxController extends Controller
         }
 
         $range = [$from, $to];
-        $views = DB::table('kpi_events')->where('event_name', 'page_view')->whereBetween('created_at', $range)->count();
+        $views = KpiQuery::events(segment: true)->where('event_name', 'page_view')->whereBetween('created_at', $range)->count();
         $deep  = DB::query()->fromSub(
-            DB::table('kpi_events')->where('event_name', 'scroll_depth')->whereBetween('created_at', $range)
+            KpiQuery::events(segment: true)->where('event_name', 'scroll_depth')->whereBetween('created_at', $range)
                 ->selectRaw('session_id, page_url, MAX(numeric_value) AS depth')->groupBy('session_id', 'page_url'),
             'm'
         )->where('depth', '>=', 75)->count();
@@ -137,7 +156,7 @@ class UxController extends Controller
             return null;
         }
 
-        $events = fn (string $name) => DB::table('kpi_events')->where('event_name', $name)->whereBetween('created_at', [$from, $to]);
+        $events = fn (string $name) => KpiQuery::events(segment: true)->where('event_name', $name)->whereBetween('created_at', [$from, $to]);
 
         $views = $events('page_view')->selectRaw('page_type, COUNT(*) AS views')->groupBy('page_type')->pluck('views', 'page_type');
 
@@ -175,7 +194,7 @@ class UxController extends Controller
             ->map(fn ($r) => ['element' => $r->element, 'page_type' => $r->page_type, 'page_url' => $r->page_url, 'clicks' => (int) $r->clicks])
             ->all();
 
-        $bands = DB::table('kpi_events')
+        $bands = KpiQuery::events(segment: true)
             ->whereIn('event_name', ['band_view', 'band_click'])
             ->whereBetween('created_at', [$from, $to])
             ->selectRaw("params->>'$.block_id' AS block_id, MAX(params->>'$.layout') AS layout, page_url, SUM(event_name = 'band_view') AS views, SUM(event_name = 'band_click') AS clicks")
@@ -229,8 +248,26 @@ class UxController extends Controller
         ];
     }
 
+    /** Evenimentele de UX (domeniul `ux` sau lista cunoscută, ca la `UxAggregator`) din interval, cu segmentul curent, din `kpi_events`. */
+    private function segmentedUx(string $from, string $to): Builder
+    {
+        return KpiQuery::events(segment: true)
+            ->whereBetween('created_at', ["{$from} 00:00:00", "{$to} 23:59:59.999"])
+            ->where(fn ($q) => $q->where('event_domain', 'ux')->orWhereIn('event_name', UxAggregator::UX_EVENT_NAMES));
+    }
+
+    /** Sesiunile care au început în interval (fără trafic intern, cu segmentul curent). */
+    private function sessionsIn(string $from, string $to): int
+    {
+        return (int) KpiQuery::sessions(segment: true)->whereBetween('started_at', ["{$from} 00:00:00", "{$to} 23:59:59.999"])->count();
+    }
+
     private function aggregatePeriod(string $from, string $to): object
     {
+        if (Segment::current()->active()) {
+            return $this->segmentedUx($from, $to)->selectRaw('COUNT(*) AS total_events, COUNT(DISTINCT session_id) AS total_unique_sessions')->first() ?? (object) [];
+        }
+
         return KpiDailyUx::query()
             ->whereBetween('date', [$from, $to])
             ->selectRaw('

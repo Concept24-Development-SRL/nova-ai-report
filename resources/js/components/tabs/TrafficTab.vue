@@ -112,6 +112,17 @@ import axios from 'axios'
                     <KpiPartitionChart :data="mediumData" :height="280" />
                 </Card>
             </div>
+
+            <!-- Technology and language -->
+            <template v-if="technology">
+                <h3 class="nar-section-title">{{ t('Technology and language') }}</h3>
+                <div class="nar-grid-2">
+                    <Card v-for="block in technologyBlocks" :key="block.key" class="p-5">
+                        <p class="nar-card-title mb-4">{{ block.title }}</p>
+                        <DataTable :columns="technologyColumns(block.label)" :rows="technology[block.key] ?? []" :empty="t('No sessions in this period.')" />
+                    </Card>
+                </div>
+            </template>
         </template>
     </div>
 </template>
@@ -123,6 +134,7 @@ import KpiCard from '../KpiCard.vue'
 import { t } from '../../utils/i18n.js'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
+import DataTable from '../DataTable.vue'
 
 const props = defineProps({
     dateRange: {
@@ -150,6 +162,23 @@ const prev = computed(() => {
     return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.previous ?? 0) : v]))
 })
 const series = computed(() => data.value?.series ?? [])
+const technology = computed(() => data.value?.technology ?? null)
+
+const technologyBlocks = computed(() => [
+    { key: 'browser', title: t('Browser'), label: t('Browser') },
+    { key: 'os', title: t('Operating system'), label: t('Operating system') },
+    { key: 'screen', title: t('Screen resolution'), label: t('Resolution') },
+    { key: 'language', title: t('Browser language'), label: t('Language') },
+    { key: 'site_locale', title: t('Site language'), label: t('Language') },
+])
+
+const technologyColumns = (label) => [
+    { key: 'value', label },
+    { key: 'sessions', label: t('Sessions'), align: 'right', format: 'number' },
+    { key: 'orders', label: t('Orders'), align: 'right', format: 'number' },
+    { key: 'conversion_rate', label: t('Conversion'), align: 'right', format: 'percent' },
+    { key: 'revenue', label: t('Revenue'), align: 'right', format: 'currency' },
+]
 
 const hasBounceRateSeries = computed(
     () => series.value.length > 0 && series.value.some((row) => row.bounce_rate != null),

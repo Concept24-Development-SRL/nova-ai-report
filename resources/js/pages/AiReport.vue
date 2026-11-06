@@ -51,26 +51,35 @@
                 <DateRangePicker v-model="dateRange" />
             </div>
 
+            <SegmentBar v-if="showSegments" :date-range="dateRange" />
+
             <component
                 :is="currentTabComponent"
-                :date-range="dateRange"
+                :date-range="effectiveRange"
             />
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import dayjs from 'dayjs'
 import { t } from '../utils/i18n.js'
 import DateRangePicker from '../components/DateRangePicker.vue'
+import SegmentBar from '../components/SegmentBar.vue'
+import { scope, segment, segmentKey, installSegmentInterceptor, removeSegmentInterceptor } from '../utils/segment.js'
 import OverviewTab from '../components/tabs/OverviewTab.vue'
 import SalesTab from '../components/tabs/SalesTab.vue'
 import TrafficTab from '../components/tabs/TrafficTab.vue'
+import AcquisitionTab from '../components/tabs/AcquisitionTab.vue'
 import SearchTab from '../components/tabs/SearchTab.vue'
 import UxTab from '../components/tabs/UxTab.vue'
 import ProductsTab from '../components/tabs/ProductsTab.vue'
+import RealtimeTab from '../components/tabs/RealtimeTab.vue'
+import PagesTab from '../components/tabs/PagesTab.vue'
+import EventsTab from '../components/tabs/EventsTab.vue'
 import FunnelsTab from '../components/tabs/FunnelsTab.vue'
+import RetentionTab from '../components/tabs/RetentionTab.vue'
 import BiAgentTab from '../components/tabs/BiAgentTab.vue'
 
 const today = dayjs()
@@ -81,16 +90,21 @@ const dateRange = ref({
     compareTo:   today.subtract(30, 'day').format('YYYY-MM-DD'),
 })
 
-const KPI_TABS = new Set(['overview', 'sales', 'traffic', 'ux', 'products', 'search', 'funnels'])
+const KPI_TABS = new Set(['overview', 'realtime', 'sales', 'traffic', 'acquisition', 'pages', 'ux', 'events', 'products', 'search', 'funnels'])
 
 const allTabs = [
     { key: 'bi-agent',  label: 'BI Agent',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
     { key: 'overview',  label: 'Overview',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>' },
+    { key: 'realtime', label: 'Realtime', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>' },
     { key: 'sales',     label: 'Sales',     icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' },
     { key: 'traffic',   label: 'Traffic',   icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>' },
+    { key: 'acquisition', label: 'Acquisition', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>' },
+    { key: 'pages',     label: 'Pages',    icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' },
     { key: 'ux',        label: 'Behavior',        icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' },
+    { key: 'events',    label: 'Events',    icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' },
     { key: 'products',  label: 'Products',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>' },
     { key: 'search',    label: 'Search analytics',    icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' },
+    { key: 'retention', label: 'Retention', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>' },
     { key: 'funnels',   label: 'Funnels',   icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>' },
 ]
 
@@ -102,16 +116,26 @@ const activeTab = ref('bi-agent')
 const tabComponents = {
     'bi-agent': BiAgentTab,
     overview: OverviewTab,
+    realtime: RealtimeTab,
+    pages: PagesTab,
     sales: SalesTab,
     traffic: TrafficTab,
+    acquisition: AcquisitionTab,
     ux: UxTab,
+    events: EventsTab,
     products: ProductsTab,
     search: SearchTab,
+    retention: RetentionTab,
     funnels: FunnelsTab,
 }
 
 const currentTabComponent = computed(() => tabComponents[activeTab.value])
-const showDateRange = computed(() => activeTab.value !== 'bi-agent')
+/** Perioada + cheia segmentului: tab-urile o urmăresc și reîncarcă datele când se schimbă segmentul. */
+const effectiveRange = computed(() => ({ ...dateRange.value, segment: segmentKey.value }))
+// Bara apare doar pe tab-urile unde segmentele chiar filtrează datele (owner: fără bară dezactivată pe rest).
+const showSegments = computed(() => scope.value !== 'none')
+watch(activeTab, (key) => { segment.tab = key }, { immediate: true })
+const showDateRange = computed(() => !['bi-agent', 'realtime'].includes(activeTab.value))
 const activeTabLabel = computed(() => tabs.find(t => t.key === activeTab.value)?.label ?? '')
 
 // ─── OpenRouter credits ──────────────────────────────────────────────────────
@@ -158,6 +182,10 @@ async function fetchConfig() {
         if (j.has_kpi_tables === false) hasKpiTables.value = false
     } catch (e) { /* silent */ }
 }
+
+// Înainte de prima randare: tab-urile își cer datele din onMounted, înaintea celui al părintelui.
+installSegmentInterceptor()
+onBeforeUnmount(removeSegmentInterceptor)
 
 onMounted(() => {
     fetchCredits(false)

@@ -121,12 +121,21 @@ Tab-based dashboards over the `kpi_*` tables of the host app's Kpi module. When 
 | Tab | Data source | What it shows |
 |-----|-------------|---------------|
 | Overview | daily rollups + `kpi_events` | KPI cards vs. previous period, sales channels (AI assistant, AI-referred traffic) |
+| Realtime | `kpi_events`, `kpi_sessions` | last 30 minutes, auto-refresh every 30 s while the tab is open: active users now (5 min) / in 30 min, page views per minute, sources, devices, top events, pages being viewed (title, path, views, active now); no date picker |
 | Sales | `kpi_daily_sales`, `site_orders` | revenue, orders, conversion %, cart abandonment % (from cart events) |
-| Traffic | `kpi_daily_traffic`, `kpi_sessions` | sessions, sources and mediums |
+| Traffic | `kpi_daily_traffic`, `kpi_sessions` | sessions, sources and mediums; "Technology and language": sessions, orders, conversion and revenue by browser, OS, screen resolution (top 10), browser language and site language (from `kpi_sessions`, no location / IP) |
+| Acquisition | `kpi_daily_traffic`, `kpi_sessions`, `kpi_events` | KPI cards vs. previous period (sessions, orders, conversion, revenue, revenue per session, new users, leads); channels (source / medium) and campaigns (`utm_campaign`) with sessions, orders, conversion and revenue (cost / ROAS / cost per order columns appear only when cost data exists); new users by the source of their first visit (needs `kpi_sessions.cookie_id`); leads (`sign_up`, `newsletter_signup`, `contact_form_submit`) by source with a daily trend |
+| Pages | `kpi_daily_pages` (rollup), `kpi_events` for the drill-down | sortable, searchable, paginated table with each figure's share of the total; switch between *Viewed pages* (views, users, views per user, avg. engagement time, 75% scroll, clicks, key events) and *Landing pages* (entrances, bounce rate, key-event rate, orders, revenue); daily chart with a Total line plus the ticked rows (default top 5). Click a row for the page detail (raw `kpi_events` for that path): daily trend, scroll 25/50/75/100%, clicks by type, content bands (views, clicks, click rate, position), most clicked products, cart / order conversion of the sessions that saw the page. Users are distinct over the period, computed from `kpi_events` for the rows shown (so the user-based columns are not sortable); revenue is attributed to the session's landing page |
+| Events | `kpi_daily_events` (rollup), `kpi_events` for distinct users and the detail | every event of the period: label, domain, count (share of total, change vs. previous period), sessions, distinct users (cached `cache_ttl`), per user; daily chart with the ticked rows (default top 5); click an event for its daily trend, page types, source / medium and top products. With a segment active everything is computed from `kpi_events` |
 | Behaviour (UX) | `kpi_daily_ux`, `kpi_events` | scroll reach per page type (50/75/100%), repeated (rage) clicks, content bands most viewed / seen but ignored, filters used, pagination depth |
 | Products | `kpi_daily_products`, `site_products` | views, add-to-cart, purchases per product |
 | Search | `kpi_events` | top terms with click-through rate, searches without results, daily trend |
+| Retention | `site_orders`, `kpi_sessions` | customers from orders (new vs returning with revenue, repurchase rate, median days to the 2nd order, monthly cohorts with % who ordered again, cumulative lifetime value per customer, top customers by lifetime value — IDs only, no personal data); visitors from `kpi_sessions.cookie_id` (new vs returning per day, return after 1 / 7 / 30 days, weekly cohorts). The customers part works even with the Kpi module off |
 | Funnels | `kpi_daily_funnels` | stylised SVG funnel (share of first step, step conversion, biggest drop); funnels incl. checkout steps and AI Assistant → Cart |
+
+**Segment bar** (under the date picker, shared by all tabs and kept when switching tabs): device, new / returning visitors, source / medium. On the tabs where the bar is active (Realtime, Acquisition, Pages, Behaviour, Search, Events, Retention) the segment applies to everything shown, computed from `kpi_events` / `kpi_sessions` instead of the daily rollups (cached per period + segment where heavy); what cannot be split (campaign costs, customers from orders) says so next to the block. Tabs built on rollups without these dimensions (Overview, Sales, Traffic, Products, Funnels) do not show the bar at all. Values are whitelisted (`Http/Support/Segment.php`) and bound as parameters.
+
+**Internal traffic**: sessions / events of visitors seen signed in with a Nova-access user are flagged at ingest and left out of the aggregators and of every raw query (`Http/Support/KpiQuery.php`) while `kpi.exclude_internal` (`KPI_EXCLUDE_INTERNAL`, default true) is on.
 
 ### BI Agent Chat
 
@@ -138,6 +147,9 @@ AI-powered chat that queries operational and KPI tables via a tool-call loop.
 - Silent retry on failed tool calls
 - Per-conversation cost display
 - Conversation management: rename, delete, search, multi-tab
+- **Report mode**: when the question asks for a report, an analysis or a decision, the answer is structured — summary with Δ% vs. the previous period, indicators table, what explains the change, anomalies, at most 3 recommendations tied to figures, data limits. Quick questions stay short
+- **Analytical rigour** in the system prompt: source of truth per figure (orders/customers from the shop tables, traffic/behaviour from `kpi_*`), KPI coverage start, small samples, totals check, visitors without an identifier, test / internal orders (domains of admin accounts), ranking criterion, no unproven technical diagnoses; the KPI rollups (`kpi_daily_pages`, `kpi_daily_events`, `kpi_campaign_costs`) with usage rules and example SQL. Measured on 12 questions with a blind judge: 110 → 134 / 144
+- **Safe Markdown** (`resources/js/utils/markdown.js`): raw HTML from model answers is escaped, links only `http(s)`, `mailto`, relative and anchors, images only same-site relative paths (no external image loads); `node resources/js/utils/markdown.test.mjs` runs the XSS payload checks
 
 **Routing**: all BI Agent endpoints are prefixed `/nova-vendor/nova-ai-report/bi-agent/` and protected by Nova + `Authorize` middleware.
 
@@ -185,7 +197,9 @@ src/
       PromptController.php       — prompt CRUD
       ExportController.php       — HTML export
       OverviewController.php / SalesController.php / TrafficController.php / UxController.php /
-      ProductsController.php / SearchController.php / FunnelsController.php — KPI tab APIs
+      ProductsController.php / SearchController.php / FunnelsController.php /
+      RealtimeController.php / PagesController.php — KPI tab APIs (`/realtime`, `/pages`, `/pages/plot`, `/pages/detail?path=`)
+      RetentionController.php    — `/retention/customers` (from orders, outside EnsureKpiAvailable) and `/retention/visitors` (from kpi_sessions, answers `{available:false}` itself)
     Middleware/
       EnsureKpiAvailable.php     — `{"available": false}` when the Kpi tables are missing
     Support/
@@ -215,7 +229,7 @@ resources/js/
       BiAgentTab.vue              — chat UI, export orchestration
       PromptsTab.vue              — prompt management (split panel)
       UsageTab.vue
-      OverviewTab.vue / SalesTab.vue / TrafficTab.vue / UxTab.vue / ProductsTab.vue / SearchTab.vue / FunnelsTab.vue
+      OverviewTab.vue / SalesTab.vue / TrafficTab.vue / UxTab.vue / ProductsTab.vue / SearchTab.vue / FunnelsTab.vue / RealtimeTab.vue / PagesTab.vue / RetentionTab.vue
     KpiFunnelChart.vue            — SVG funnel
     KpiUnavailable.vue            — empty state when the Kpi module is off
     DataTable.vue                 — simple table for the behaviour / search blocks
@@ -240,6 +254,7 @@ All component styles in `resources/css/tool.css` using `--ai-*` CSS variables sc
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.7.0 | 2026-11-06 | Rapoarte în stilul GA: tab-uri noi „Timp real”, „Achiziție” (canale, campanii cu cost / ROAS / cost per comandă, utilizatori noi pe prima sursă, lead-uri), „Pagini” (vizualizate / de intrare, grafic cu rânduri bifate, detaliu cu benzi, derulare, clickuri, conversie), „Evenimente”, „Retenție” (clienți din comenzi: cohorte, valoare pe viață; vizitatori: revenire z1/z7/z30), „Tehnologie și limbă” în Trafic; bara de segmente (dispozitiv, noi / reveniți, sursă / mediu) pe tab-urile unde se aplică; trafic intern exclus; titluri de secțiune cu notă (SectionHeading), panouri cu plăci, pâlnii compacte; BI Agent: mod raport + rigoare analitică (evaluare oarbă 110 → 134 / 144) și Markdown sigur (fără HTML brut, fără imagini externe) |
 | 1.6.0 | 2026-11-06 | KPI v2: tab nou „Căutare” (termeni de top cu rata de click, căutări fără rezultate); „UX” → „Comportament” (derulare pe tip de pagină, clickuri repetate, benzi de conținut văzute/ignorate, filtre, paginare); pâlnie SVG stilizată + pâlnia Asistent AI → Coș; canalele de vânzare în Prezentare și în BI Agent (asistentul AI, trafic din asistenți AI); conversie și abandon coș ca procente; ecran explicativ când modulul Kpi lipsește; interfață tradusă RO/EN; comparație cu perioada anterioară pe carduri |
 | 1.5.1 | 2026-10-19 | Compatibilitate Laravel 11, 12 și 13 (`laravel/framework ^11.0\|^12.0\|^13.0`); PHP minim 8.2 |
 | 1.5.0 | 2026-10-15 | Briefuri mari în etape: protocol de acoperire (tabel „Acoperire”), reasoning effort high + 64K pentru briefuri, continuare automată la `max_tokens`, o trecere de completare pentru punctele neverificate, sinteză la epuizarea pașilor, retry la erori de rețea, heartbeat SSE la 10 s, `max_run_seconds`; fix pierdere text lângă emoji (✅) și tokeni „0”; conexiune BI configurabilă; model implicit Opus latest |

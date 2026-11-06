@@ -2,6 +2,7 @@
 
 namespace Concept24\NovaAiReport\Http\Controllers;
 
+use Concept24\NovaAiReport\Http\Support\KpiTables;
 use Concept24\NovaAiReport\Models\AiReportLog;
 use Concept24\NovaAiReport\Models\Conversation;
 use Concept24\NovaAiReport\Models\Message;
@@ -11,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BiAgentController extends Controller
@@ -135,7 +135,7 @@ class BiAgentController extends Controller
                 'reasoning' => config('nova-ai-report.models.reasoning'),
             ],
             'default_tier'   => config('nova-ai-report.default_tier', 'primary'),
-            'has_kpi_tables' => \Concept24\NovaAiReport\Http\Support\KpiTables::available(),
+            'has_kpi_tables' => KpiTables::available(),
         ]);
     }
 

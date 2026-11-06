@@ -30,7 +30,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import { marked } from 'marked'
+import { renderMarkdown } from '../../utils/markdown'
 import BiAgentMessage from './BiAgentMessage.vue'
 
 const props = defineProps({
@@ -44,7 +44,7 @@ const props = defineProps({
 defineEmits(['toggle-select'])
 
 const scroller = ref(null)
-const renderedStreaming = computed(() => marked.parse(props.streamingText || '', { breaks: true }))
+const renderedStreaming = computed(() => renderMarkdown(props.streamingText || '', { breaks: true }))
 
 watch(() => [props.messages.length, props.streamingText], async () => {
     await nextTick()

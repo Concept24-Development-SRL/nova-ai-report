@@ -4,6 +4,7 @@ namespace Concept24\NovaAiReport\Http\Controllers;
 
 use Carbon\Carbon;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
+use Concept24\NovaAiReport\Http\Support\KpiQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -17,17 +18,17 @@ class SearchController extends Controller
         ['from' => $from, 'to' => $to, 'compare_from' => $compareFrom, 'compare_to' => $compareTo] = DateRangeRequest::parse($request);
 
         $payload = [
-            'period'  => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
-            'compare' => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
+            'period'    => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
+            'compare'   => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
             'available' => Schema::hasTable('kpi_events'),
         ];
 
         if (! $payload['available']) {
             return response()->json($payload + [
-                'kpis' => $this->kpis($this->emptyStats(), $this->emptyStats()),
-                'top_terms' => [],
+                'kpis'         => $this->kpis($this->emptyStats(), $this->emptyStats()),
+                'top_terms'    => [],
                 'zero_results' => [],
-                'series' => [],
+                'series'       => [],
             ]);
         }
 
@@ -53,18 +54,18 @@ class SearchController extends Controller
     {
         $range = [$from->toDateTimeString(), $to->toDateTimeString()];
 
-        $row = DB::table('kpi_events')
+        $row = KpiQuery::events(segment: true)
             ->where('event_name', 'search_performed')
             ->whereBetween('created_at', $range)
             ->selectRaw('COUNT(*) AS searches, COUNT(DISTINCT session_id) AS sessions')
             ->first();
 
-        $noResults = (int) DB::table('kpi_events')
+        $noResults = (int) KpiQuery::events(segment: true)
             ->where('event_name', 'no_results')
             ->whereBetween('created_at', $range)
             ->count();
 
-        $clicked = (int) DB::table('kpi_events as c')
+        $clicked = (int) KpiQuery::events('c', segment: true)
             ->where('c.event_name', 'search_result_click')
             ->whereBetween('c.created_at', $range)
             ->whereExists(function ($q) use ($range) {
@@ -110,7 +111,7 @@ class SearchController extends Controller
     {
         $range = [$from->toDateTimeString(), $to->toDateTimeString()];
 
-        $terms = DB::table('kpi_events')
+        $terms = KpiQuery::events(segment: true)
             ->where('event_name', 'search_performed')
             ->whereNotNull('string_value')
             ->where('string_value', '!=', '')
@@ -125,7 +126,7 @@ class SearchController extends Controller
             return [];
         }
 
-        $clicks = DB::table('kpi_events as s')
+        $clicks = KpiQuery::events('s', segment: true)
             ->join('kpi_events as c', function ($join) use ($range) {
                 $join->on('c.session_id', '=', 's.session_id')
                     ->where('c.event_name', '=', 'search_result_click')
@@ -156,7 +157,7 @@ class SearchController extends Controller
     /** @return array<int, array{term: string, count: int, last_at: string}> */
     private function zeroResults(Carbon $from, Carbon $to): array
     {
-        return DB::table('kpi_events')
+        return KpiQuery::events(segment: true)
             ->where('event_name', 'no_results')
             ->whereNotNull('string_value')
             ->where('string_value', '!=', '')
@@ -173,7 +174,7 @@ class SearchController extends Controller
     /** @return array<int, array{date: string, searches: int, no_results: int}> */
     private function series(Carbon $from, Carbon $to): array
     {
-        return DB::table('kpi_events')
+        return KpiQuery::events(segment: true)
             ->whereIn('event_name', ['search_performed', 'no_results'])
             ->whereBetween('created_at', [$from->toDateTimeString(), $to->toDateTimeString()])
             ->selectRaw("DATE(created_at) AS d, SUM(event_name = 'search_performed') AS searches, SUM(event_name = 'no_results') AS no_results")

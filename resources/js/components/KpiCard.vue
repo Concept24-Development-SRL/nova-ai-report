@@ -1,5 +1,6 @@
 <template>
-    <Card class="nar-kpi-card">
+    <!-- tile: placă în interiorul unui panou (fără umbră proprie), în loc de card de sine stătător. -->
+    <component :is="tile ? 'div' : 'Card'" class="nar-kpi-card" :class="{ 'nar-kpi-card--tile': tile }">
         <div class="flex items-center justify-between gap-2">
             <span class="nar-kpi-card__label truncate">{{ label }}</span>
             <span v-if="icon" class="nar-text-muted flex-shrink-0 text-sm leading-none" aria-hidden="true">
@@ -34,7 +35,7 @@
             </span>
             <span v-else class="nar-text-muted">{{ t('no comparison') }}</span>
         </div>
-    </Card>
+    </component>
 </template>
 
 <script setup>
@@ -43,6 +44,10 @@ import { formatValue, formatDelta } from '../utils/format.js'
 import { t } from '../utils/i18n.js'
 
 const props = defineProps({
+    tile: {
+        type: Boolean,
+        default: false,
+    },
     label: {
         type: String,
         required: true,

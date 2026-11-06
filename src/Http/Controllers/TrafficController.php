@@ -4,9 +4,11 @@ namespace Concept24\NovaAiReport\Http\Controllers;
 
 use App\Modules\Kpi\Models\KpiDailyTraffic;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
+use Concept24\NovaAiReport\Http\Support\KpiQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Schema;
 
 class TrafficController extends Controller
 {
@@ -122,7 +124,35 @@ class TrafficController extends Controller
             'series'           => $series,
             'breakdown_source' => $breakdownSource,
             'breakdown_medium' => $breakdownMedium,
+            'technology'       => $this->technology($from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s.v')),
         ]);
+    }
+
+    /**
+     * Tehnologia și limba vizitatorilor din `kpi_sessions` (sesiuni care au început în perioadă): sesiuni, comenzi,
+     * rata de conversie și venit, pe browser, sistem de operare, rezoluție (top 10), limba browserului și limba site-ului.
+     *
+     * @return array<string, list<array{value: string, sessions: int, orders: int, conversion_rate: float, revenue: float}>>
+     */
+    private function technology(string $from, string $to): array
+    {
+        $groups = ['browser' => 'browser', 'os' => 'os', 'screen' => 'screen', 'language' => 'language', 'site_locale' => 'site_locale'];
+
+        if (! Schema::hasTable('kpi_sessions') || ! Schema::hasColumn('kpi_sessions', 'site_locale')) {
+            return array_map(fn (): array => [], $groups);
+        }
+
+        return collect($groups)->map(fn (string $column): array => KpiQuery::sessions()
+            ->whereBetween('started_at', [$from, $to])->whereNotNull($column)
+            ->selectRaw("{$column} AS value, COUNT(*) AS sessions, SUM(has_purchase) AS orders, COALESCE(SUM(total_value), 0) AS revenue")
+            ->groupBy($column)->orderByRaw('COUNT(*) DESC')->limit(10)->get()
+            ->map(fn ($row): array => [
+                'value'           => (string) $row->value,
+                'sessions'        => (int) $row->sessions,
+                'orders'          => (int) $row->orders,
+                'conversion_rate' => $row->sessions > 0 ? round($row->orders / $row->sessions * 100, 2) : 0.0,
+                'revenue'         => round((float) $row->revenue, 2),
+            ])->all())->all();
     }
 
     private function aggregatePeriod(string $from, string $to): object

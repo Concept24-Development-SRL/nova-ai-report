@@ -21,27 +21,35 @@ import axios from 'axios'
 
             <!-- Sales channels: hidden when the Kpi module is off (API returns null) -->
             <section v-if="channels" class="mb-6">
-                <h3 class="nar-section-title">{{ t('Sales channels') }}</h3>
+                <SectionHeading
+                    :title="t('Sales channels')"
+                    :note="t('What the shop sells through its own AI assistant and through visitors sent by external AI assistants.')"
+                />
 
-                <div class="nar-channel-group">
-                    <h4 class="nar-channel-group__title">{{ t('In-store AI assistant') }}</h4>
-                    <div class="nar-kpi-grid">
-                        <KpiCard :label="t('Clicks on recommended products')" :value="assistant.current.clicks" :previous="assistant.previous.clicks" format="number" icon="fas fa-hand-pointer" />
-                        <KpiCard :label="t('Attributed orders')" :value="assistant.current.orders" :previous="assistant.previous.orders" format="number" icon="fas fa-shopping-bag" />
-                        <KpiCard :label="t('Attributed value')" :value="assistant.current.revenue" :previous="assistant.previous.revenue" format="currency" icon="fas fa-coins" />
+                <Card class="nar-panel">
+                    <SectionHeading
+                        level="group"
+                        :title="t('In-store AI assistant')"
+                        :note="t('An order is attributed to the assistant when the purchased product was clicked from the assistant in the same session, before the purchase. Value = the product lines only.')"
+                    />
+                    <div class="nar-tile-grid">
+                        <KpiCard tile :label="t('Clicks on recommended products')" :value="assistant.current.clicks" :previous="assistant.previous.clicks" format="number" icon="fas fa-hand-pointer" />
+                        <KpiCard tile :label="t('Attributed orders')" :value="assistant.current.orders" :previous="assistant.previous.orders" format="number" icon="fas fa-shopping-bag" />
+                        <KpiCard tile :label="t('Attributed value')" :value="assistant.current.revenue" :previous="assistant.previous.revenue" format="currency" icon="fas fa-coins" />
                     </div>
-                    <p class="nar-note">
-                        {{ t('An order is attributed to the assistant when the purchased product was clicked from the assistant in the same session, before the purchase. Value = the product lines only.') }}
-                    </p>
-                </div>
+                </Card>
 
-                <div class="nar-channel-group">
-                    <h4 class="nar-channel-group__title">{{ t('Traffic from AI assistants') }}</h4>
-                    <div class="nar-kpi-grid">
-                        <KpiCard :label="t('Visits')" :value="aiTraffic.current.sessions" :previous="aiTraffic.previous.sessions" format="number" icon="fas fa-robot" />
-                        <KpiCard :label="t('Orders')" :value="aiTraffic.current.conversions" :previous="aiTraffic.previous.conversions" format="number" icon="fas fa-shopping-bag" />
-                        <KpiCard :label="t('Value')" :value="aiTraffic.current.revenue" :previous="aiTraffic.previous.revenue" format="currency" icon="fas fa-coins" />
-                        <Card class="nar-kpi-card">
+                <Card class="nar-panel">
+                    <SectionHeading
+                        level="group"
+                        :title="t('Traffic from AI assistants')"
+                        :note="t('Visits that arrive from ChatGPT, Perplexity, Gemini, Copilot, Claude and similar assistants (medium &quot;ai&quot;). Orders and value = visits that ended with a purchase.')"
+                    />
+                    <div class="nar-tile-grid">
+                        <KpiCard tile :label="t('Visits')" :value="aiTraffic.current.sessions" :previous="aiTraffic.previous.sessions" format="number" icon="fas fa-robot" />
+                        <KpiCard tile :label="t('Orders')" :value="aiTraffic.current.conversions" :previous="aiTraffic.previous.conversions" format="number" icon="fas fa-shopping-bag" />
+                        <KpiCard tile :label="t('Value')" :value="aiTraffic.current.revenue" :previous="aiTraffic.previous.revenue" format="currency" icon="fas fa-coins" />
+                        <div class="nar-kpi-card nar-kpi-card--tile">
                             <span class="nar-kpi-card__label">{{ t('Sources') }}</span>
                             <ul v-if="aiTraffic.current.by_source.length" class="nar-source-list">
                                 <li v-for="row in aiTraffic.current.by_source" :key="row.source">
@@ -50,12 +58,9 @@ import axios from 'axios'
                                 </li>
                             </ul>
                             <span v-else class="nar-text-muted text-xs">{{ t('No visits from AI assistants in this period.') }}</span>
-                        </Card>
+                        </div>
                     </div>
-                    <p class="nar-note">
-                        {{ t('Visits that arrive from ChatGPT, Perplexity, Gemini, Copilot, Claude and similar assistants (medium "ai"). Orders and value = visits that ended with a purchase.') }}
-                    </p>
-                </div>
+                </Card>
             </section>
 
             <Card class="p-5 mb-6">
@@ -85,6 +90,7 @@ import axios from 'axios'
 import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, watch, onMounted, computed } from 'vue'
 import KpiCard from '../KpiCard.vue'
+import SectionHeading from '../SectionHeading.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
 import { t } from '../../utils/i18n.js'

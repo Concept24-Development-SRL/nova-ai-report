@@ -16,13 +16,14 @@ import axios from 'axios'
         </div>
 
         <template v-else>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- nar-grid-2: două pâlnii pe rând de la 768px (clasele lg: nu se compilează în pachet). -->
+            <div class="nar-grid-2">
                 <Card
                     v-for="funnel in funnels"
                     :key="funnel.funnel_name"
                     class="p-5"
                 >
-                    <h3 class="nar-funnel-title text-sm font-semibold mb-4">
+                    <h3 class="nar-card-title mb-3">
                         {{ labelFunnel(funnel.funnel_name) }}
                     </h3>
                     <KpiFunnelChart :steps="funnel.steps ?? []" :height="funnelHeight(funnel)" />

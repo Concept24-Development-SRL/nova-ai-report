@@ -6,14 +6,26 @@ import { t } from './i18n.js'
  */
 
 const EVENT_LABELS = {
+    menu_close: 'Menu Close',
+    search_refined: 'Search Refined',
+    view_item_list: 'Item List Viewed',
+    cart_abandoned: 'Cart Abandoned',
+    promo_applied: 'Promo Applied',
+    stock_alert_signup: 'Stock Alert Signup',
+    price_alert_signup: 'Price Alert Signup',
+    review_submitted: 'Review Submitted',
+    contact_form_submit: 'Contact Form Submitted',
+
     // UX
     scroll_depth:        'Scroll Depth',
+    page_engagement:     'Page engagement time',
     rage_click:          'Rage Click',
     menu_open:           'Menu Open',
     menu_click:          'Menu Click',
     filter_used:         'Filter Used',
     pagination_click:    'Pagination Click',
     homepage_section_click: 'Homepage Section Click',
+    homepage_viewed:     'Homepage Viewed',
     view_cta:            'CTA Viewed',
     variant_select:      'Variant Selected',
     image_zoom:          'Image Zoom',
@@ -93,6 +105,25 @@ const PAGE_TYPE_LABELS = {
     unknown:   'Unknown',
 }
 
+const DOMAIN_LABELS = {
+    navigation: 'Domain: navigation',
+    ux: 'Domain: ux',
+    search: 'Domain: search',
+    product: 'Domain: product',
+    cart: 'Domain: cart',
+    checkout: 'Domain: checkout',
+    payment: 'Domain: payment',
+    promo: 'Domain: promo',
+    wishlist: 'Domain: wishlist',
+    alerts: 'Domain: alerts',
+    post_purchase: 'Domain: post_purchase',
+    account: 'Domain: account',
+    lead: 'Domain: lead',
+    content: 'Domain: content',
+    category: 'Domain: category',
+    homepage: 'Domain: homepage',
+}
+
 /** Convert any slug to Title Case as fallback. */
 function titleCase(slug) {
     if (!slug) return ''
@@ -103,6 +134,10 @@ function titleCase(slug) {
 
 export function labelEvent(slug) {
     return t(EVENT_LABELS[slug] ?? titleCase(slug))
+}
+
+export function labelDomain(slug) {
+    return t(DOMAIN_LABELS[slug] ?? titleCase(slug))
 }
 
 export function labelFunnel(slug) {

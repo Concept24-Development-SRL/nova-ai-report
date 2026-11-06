@@ -1,14 +1,20 @@
 <?php
 
+use Concept24\NovaAiReport\Http\Controllers\AcquisitionController;
 use Concept24\NovaAiReport\Http\Controllers\BiAgentController;
 use Concept24\NovaAiReport\Http\Controllers\ConversationController;
+use Concept24\NovaAiReport\Http\Controllers\EventsController;
 use Concept24\NovaAiReport\Http\Controllers\ExportController;
 use Concept24\NovaAiReport\Http\Controllers\FunnelsController;
 use Concept24\NovaAiReport\Http\Controllers\OverviewController;
+use Concept24\NovaAiReport\Http\Controllers\PagesController;
 use Concept24\NovaAiReport\Http\Controllers\ProductsController;
 use Concept24\NovaAiReport\Http\Controllers\PromptController;
+use Concept24\NovaAiReport\Http\Controllers\RealtimeController;
+use Concept24\NovaAiReport\Http\Controllers\RetentionController;
 use Concept24\NovaAiReport\Http\Controllers\SalesController;
 use Concept24\NovaAiReport\Http\Controllers\SearchController;
+use Concept24\NovaAiReport\Http\Controllers\SegmentsController;
 use Concept24\NovaAiReport\Http\Controllers\TrafficController;
 use Concept24\NovaAiReport\Http\Controllers\UxController;
 use Concept24\NovaAiReport\Http\Middleware\EnsureKpiAvailable;
@@ -35,6 +41,8 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
 
     Route::get('/traffic', [TrafficController::class, 'show']);
 
+    Route::get('/acquisition', [AcquisitionController::class, 'show']);
+
     Route::get('/ux', [UxController::class, 'show']);
 
     Route::get('/products', [ProductsController::class, 'show']);
@@ -42,7 +50,27 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
     Route::get('/search', [SearchController::class, 'show']);
 
     Route::get('/funnels', [FunnelsController::class, 'show']);
+
+    Route::get('/realtime', [RealtimeController::class, 'show']);
+
+    Route::get('/pages', [PagesController::class, 'index']);
+
+    Route::get('/pages/plot', [PagesController::class, 'plot']);
+
+    Route::get('/pages/detail', [PagesController::class, 'detail']);
+
+    Route::get('/events', [EventsController::class, 'show']);
+
+    Route::get('/events/plot', [EventsController::class, 'plot']);
+
+    Route::get('/events/detail', [EventsController::class, 'detail']);
+
+    Route::get('/segments/options', [SegmentsController::class, 'options']);
 });
+
+/* Retenția: partea clienți (din comenzi) funcționează și cu modulul Kpi oprit; partea vizitatori verifică singură kpi_sessions. */
+Route::get('/retention/customers', [RetentionController::class, 'customers']);
+Route::get('/retention/visitors', [RetentionController::class, 'visitors']);
 
 Route::prefix('bi-agent')->group(function () {
     Route::post('chat', [BiAgentController::class, 'chat'])

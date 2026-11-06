@@ -17,7 +17,7 @@
         <svg
             v-else
             :viewBox="`0 0 ${VIEW_W} ${viewHeight}`"
-            class="w-full h-auto"
+            class="nar-funnel-svg"
             role="img"
             :aria-label="ariaLabel"
         >
@@ -31,7 +31,7 @@
                 />
                 <text
                     :x="LABEL_W - 14" :y="segment.midY" text-anchor="end" dominant-baseline="middle"
-                    class="fill-current text-gray-700 dark:text-gray-200" font-size="14" font-weight="500"
+                    class="fill-current text-gray-700 dark:text-gray-200" font-size="13.5" font-weight="500"
                 >{{ segment.label }}</text>
 
                 <!-- Segment body (front) and top rim (3D) -->
@@ -40,21 +40,21 @@
 
                 <!-- Values inside the segment -->
                 <text
-                    :x="CENTER_X" :y="segment.midY - 3" text-anchor="middle" dominant-baseline="middle"
-                    fill="#fff" font-size="20" font-weight="700"
+                    :x="CENTER_X" :y="segment.midY - 4" text-anchor="middle" dominant-baseline="middle"
+                    fill="#fff" font-size="16" font-weight="700"
                 >{{ segment.pctOfFirst }}%</text>
                 <text
-                    :x="CENTER_X" :y="segment.midY + 17" text-anchor="middle" dominant-baseline="middle"
-                    fill="#fff" fill-opacity="0.85" font-size="11.5"
+                    :x="CENTER_X" :y="segment.midY + 11" text-anchor="middle" dominant-baseline="middle"
+                    fill="#fff" fill-opacity="0.85" font-size="11"
                 >{{ segment.count }} {{ segment.step.entered === 1 ? t('session') : t('sessions') }}</text>
 
                 <!-- Conversion to the next step -->
                 <g v-if="segment.next">
                     <text
-                        :x="RIGHT_X" :y="segment.bottom + GAP / 2" dominant-baseline="middle" font-size="12.5"
+                        :x="RIGHT_X" :y="segment.bottom + GAP / 2" dominant-baseline="middle" font-size="12"
                         :class="segment.next.isBiggestDrop ? 'fill-current text-red-500 dark:text-red-400' : 'fill-current text-gray-500 dark:text-gray-400'"
                         :font-weight="segment.next.isBiggestDrop ? 600 : 400"
-                    >↓ {{ segment.next.rate }}% {{ t('continue') }}<tspan v-if="segment.next.isBiggestDrop"> · {{ t('biggest drop') }}</tspan></text>
+                    >↓ {{ segment.next.rate }}% {{ t('continue') }}<tspan v-if="segment.next.isBiggestDrop" :x="RIGHT_X" dy="15">{{ t('biggest drop') }}</tspan></text>
                 </g>
             </g>
         </svg>
@@ -77,15 +77,17 @@ const props = defineProps({
     },
 })
 
-const VIEW_W = 860
-const LABEL_W = 210
-const CENTER_X = 400
-const RIGHT_X = 610
-const TOP_W = 340
-const BOTTOM_W = 120
-const SEG_H = 58
-const GAP = 14
-const RIM = 9
+// Dimensiuni în pixeli reali: SVG-ul nu se mărește peste VIEW_W (vezi .nar-funnel-svg), deci textele rămân la
+// mărimea celor din CMS (13,5px etichetele), iar pe un card îngust se micșorează proporțional.
+const VIEW_W = 640
+const LABEL_W = 200
+const CENTER_X = 330
+const RIGHT_X = 462
+const TOP_W = 230
+const BOTTOM_W = 90
+const SEG_H = 42
+const GAP = 12
+const RIM = 7
 const COLORS = ['#F2873A', '#2F4F9E', '#2EC4C4', '#4B5563', '#8CC43F', '#8B5CF6', '#E8505B', '#0EA5E9']
 
 const hasData = computed(() => props.steps.length > 0)

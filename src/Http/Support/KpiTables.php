@@ -9,7 +9,7 @@ class KpiTables
     /** @var array<int, string> */
     public const REQUIRED = [
         'kpi_events', 'kpi_sessions', 'kpi_daily_sales', 'kpi_daily_traffic',
-        'kpi_daily_ux', 'kpi_daily_products', 'kpi_daily_funnels',
+        'kpi_daily_ux', 'kpi_daily_products', 'kpi_daily_funnels', 'kpi_daily_pages', 'kpi_daily_events',
     ];
 
     /**
