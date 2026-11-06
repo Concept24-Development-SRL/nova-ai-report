@@ -910,3 +910,67 @@
     border-radius: 50%;
     animation: nar-spin 0.7s linear infinite;
 }
+
+/* Funnels: card titles readable in both themes (dark: variants are not compiled into the package bundle). */
+.nar-funnel-title { color: #374151; }
+.dark .nar-funnel-title { color: #e5e7eb; }
+
+
+/* ---------------------------------------------------------------------------------------------------------------
+   KPI tabs. Responsive (sm:/lg:) and dark: utilities are not compiled into the package bundle, so the grid and the
+   theme-dependent colours live here. Contrast >= 4.5:1 on white (light) and on the dark card surface.
+   --------------------------------------------------------------------------------------------------------------- */
+.nar-kpi-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+@media (min-width: 640px)  { .nar-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .nar-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.nar-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 768px) { .nar-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.nar-text-muted  { color: #6b7280; }
+.nar-text-strong { color: #374151; }
+.nar-text-good   { color: #15803d; }
+.nar-text-bad    { color: #b91c1c; }
+.dark .nar-text-muted  { color: #9ca3af; }
+.dark .nar-text-strong { color: #e5e7eb; }
+.dark .nar-text-good   { color: #4ade80; }
+.dark .nar-text-bad    { color: #f87171; }
+
+.nar-card-title { font-size: 0.875rem; font-weight: 600; color: #374151; }
+.dark .nar-card-title { color: #e5e7eb; }
+
+/* Compact KPI card */
+.nar-kpi-card { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem; min-width: 0; }
+.nar-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #4b5563; }
+.dark .nar-kpi-card__label { color: #9ca3af; }
+.nar-kpi-card__value { font-size: 1.375rem; font-weight: 700; line-height: 1.2; color: #111827; font-variant-numeric: tabular-nums; }
+.dark .nar-kpi-card__value { color: #f3f4f6; }
+
+.nar-delta { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.0625rem 0.4rem; border-radius: 9999px; font-weight: 600; }
+.nar-delta--good    { background: #dcfce7; color: #166534; }
+.nar-delta--bad     { background: #fee2e2; color: #991b1b; }
+.nar-delta--neutral { background: #f3f4f6; color: #4b5563; }
+.dark .nar-delta--good    { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+.dark .nar-delta--bad     { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+.dark .nar-delta--neutral { background: rgba(156, 163, 175, 0.18); color: #d1d5db; }
+
+/* Sales channels block (Overview) */
+.nar-section-title { font-size: 1rem; font-weight: 700; color: #111827; margin-bottom: 0.75rem; }
+.dark .nar-section-title { color: #f3f4f6; }
+.nar-channel-group { margin-bottom: 1.25rem; }
+.nar-channel-group__title { font-size: 0.8125rem; font-weight: 600; color: #374151; margin-bottom: 0.5rem; }
+.dark .nar-channel-group__title { color: #d1d5db; }
+.nar-note { margin-top: 0.5rem; font-size: 0.75rem; line-height: 1.4; color: #6b7280; }
+.dark .nar-note { color: #9ca3af; }
+.nar-source-list { display: flex; flex-direction: column; gap: 0.125rem; font-size: 0.8125rem; color: #374151; }
+.dark .nar-source-list { color: #e5e7eb; }
+.nar-source-list li { display: flex; justify-content: space-between; gap: 0.75rem; }
+
+/* Products tab */
+.nar-ptab { color: #4b5563; }
+.nar-ptab:hover { background: #f3f4f6; }
+.dark .nar-ptab { color: #d1d5db; }
+.dark .nar-ptab:hover { background: #374151; }
+.nar-product-link { color: #1d4ed8; text-decoration: none; }
+.nar-product-link:hover { text-decoration: underline; }
+.dark .nar-product-link { color: #93c5fd; }

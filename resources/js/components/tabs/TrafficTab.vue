@@ -2,37 +2,38 @@ import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
-        <div v-if="loading" class="text-gray-500 py-8 text-center">Loading...</div>
+        <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
         <!-- Error -->
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 text-red-700 dark:text-red-400 text-sm">
+        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
             {{ error }}
         </div>
 
         <!-- Data -->
+        <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="nar-kpi-grid">
                 <KpiCard
-                    label="Sessions"
+                    :label="t('Sessions')"
                     :value="kpi.sessions"
                     :previous="prev.sessions"
                     icon="fas fa-chart-line"
                 />
                 <KpiCard
-                    label="Unique Users"
+                    :label="t('Unique Users')"
                     :value="kpi.unique_users"
                     :previous="prev.unique_users"
                     icon="fas fa-users"
                 />
                 <KpiCard
-                    label="Page Views"
+                    :label="t('Page Views')"
                     :value="kpi.page_views"
                     :previous="prev.page_views"
                     icon="fas fa-eye"
                 />
                 <KpiCard
-                    label="Bounce Rate"
+                    :label="t('Bounce Rate')"
                     :value="kpi.bounce_rate"
                     :previous="prev.bounce_rate"
                     format="percent"
@@ -40,26 +41,26 @@ import axios from 'axios'
                     icon="fas fa-arrow-right-from-bracket"
                 />
                 <KpiCard
-                    label="Avg. Session Duration"
+                    :label="t('Avg. Session Duration')"
                     :value="kpi.avg_session_duration_sec"
                     :previous="prev.avg_session_duration_sec"
                     format="duration"
                     icon="fas fa-clock"
                 />
                 <KpiCard
-                    label="Pages / Session"
+                    :label="t('Pages / Session')"
                     :value="kpi.pages_per_session"
                     :previous="prev.pages_per_session"
                     icon="fas fa-layer-group"
                 />
                 <KpiCard
-                    label="Conversions"
+                    :label="t('Conversions')"
                     :value="kpi.conversions"
                     :previous="prev.conversions"
                     icon="fas fa-shopping-cart"
                 />
                 <KpiCard
-                    label="Revenue"
+                    :label="t('Revenue')"
                     :value="kpi.revenue"
                     :previous="prev.revenue"
                     format="currency"
@@ -69,8 +70,8 @@ import axios from 'axios'
 
             <!-- Sessions + Users trend -->
             <Card class="p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
-                    Sessions &amp; Users — Daily Trend
+                <p class="nar-card-title mb-4">
+                    {{ t('Sessions & Users — Daily Trend') }}
                 </p>
                 <KpiTrendChart
                     :series="series"
@@ -85,8 +86,8 @@ import axios from 'axios'
 
             <!-- Bounce rate trend (best-effort: only shown when data is present) -->
             <Card v-if="hasBounceRateSeries" class="p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
-                    Bounce Rate — Daily Trend
+                <p class="nar-card-title mb-4">
+                    {{ t('Bounce Rate — Daily Trend') }}
                 </p>
                 <KpiTrendChart
                     :series="series"
@@ -97,17 +98,17 @@ import axios from 'axios'
             </Card>
 
             <!-- Breakdowns: Source + Medium -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="nar-grid-2">
                 <Card class="p-5">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
-                        Top Sources
-                    </p>
+                    <p class="nar-card-title mb-4">
+                    {{ t('Top Sources') }}
+                </p>
                     <KpiPartitionChart :data="sourceData" :height="280" />
                 </Card>
                 <Card class="p-5">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
-                        Top Mediums
-                    </p>
+                    <p class="nar-card-title mb-4">
+                    {{ t('Top Mediums') }}
+                </p>
                     <KpiPartitionChart :data="mediumData" :height="280" />
                 </Card>
             </div>
@@ -116,8 +117,10 @@ import axios from 'axios'
 </template>
 
 <script setup>
+import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import KpiCard from '../KpiCard.vue'
+import { t } from '../../utils/i18n.js'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
 
@@ -141,6 +144,8 @@ const kpi = computed(() => {
     return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.current ?? 0) : v]))
 })
 const prev = computed(() => {
+    if (!props.dateRange?.compareFrom) { return {} }
+
     const kpis = data.value?.kpis ?? {}
     return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.previous ?? 0) : v]))
 })
@@ -187,7 +192,7 @@ async function fetchData() {
         const response = await client.get('/nova-vendor/nova-ai-report/traffic', { params })
         data.value = response.data ?? {}
     } catch (e) {
-        error.value = e?.response?.data?.message ?? e.message ?? 'Unknown error'
+        error.value = e?.response?.data?.message ?? e.message ?? t('Unknown error')
         data.value  = null
     } finally {
         loading.value = false

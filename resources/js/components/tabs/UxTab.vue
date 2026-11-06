@@ -2,45 +2,46 @@ import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
-        <div v-if="loading" class="text-gray-500 py-8 text-center">Loading...</div>
+        <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
         <!-- Error -->
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 text-red-700 dark:text-red-400 text-sm">
+        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
             {{ error }}
         </div>
 
         <!-- Data -->
+        <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="nar-kpi-grid">
                 <KpiCard
-                    label="Total Events"
+                    :label="t('Total Events')"
                     :value="kpi.total_events"
                     :previous="prev.total_events"
                     icon="fas fa-bolt"
                 />
                 <KpiCard
-                    label="Unique Sessions"
+                    :label="t('Unique Sessions')"
                     :value="kpi.unique_sessions"
                     :previous="prev.unique_sessions"
                     icon="fas fa-users"
                 />
                 <KpiCard
-                    label="Scroll Depth"
+                    :label="t('Scroll Depth')"
                     :value="kpi.scroll_depth_reached_pct"
                     :previous="prev.scroll_depth_reached_pct"
                     format="percent"
                     icon="fas fa-arrow-down"
                 />
                 <KpiCard
-                    label="Rage Clicks"
+                    :label="t('Rage Clicks')"
                     :value="kpi.rage_clicks"
                     :previous="prev.rage_clicks"
                     :inverse="true"
                     icon="fas fa-hand-pointer"
                 />
                 <KpiCard
-                    label="Menu Opens"
+                    :label="t('Menu Opens')"
                     :value="kpi.menu_opens"
                     :previous="prev.menu_opens"
                     icon="fas fa-bars"
@@ -49,8 +50,8 @@ import axios from 'axios'
 
             <!-- Events + Sessions trend -->
             <Card class="p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
-                    Events &amp; Sessions — Daily Trend
+                <p class="nar-card-title mb-4">
+                    {{ t('Events & Sessions — Daily Trend') }}
                 </p>
                 <KpiTrendChart
                     :series="series"
@@ -64,29 +65,82 @@ import axios from 'axios'
             </Card>
 
             <!-- Breakdowns: Event Types + Page Types -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="nar-grid-2">
                 <Card class="p-5">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
-                        Top Events
-                    </p>
+                    <p class="nar-card-title mb-4">
+                    {{ t('Top Events') }}
+                </p>
                     <KpiPartitionChart :data="eventsData" :height="280" />
                 </Card>
                 <Card class="p-5">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
-                        Page Types
-                    </p>
+                    <p class="nar-card-title mb-4">
+                    {{ t('Page Types') }}
+                </p>
                     <KpiPartitionChart :data="pageTypesData" :height="280" />
                 </Card>
             </div>
+
+            <!-- Behaviour (raw events): hidden when the Kpi module is off -->
+            <template v-if="behavior">
+                <h3 class="nar-section-title">{{ t('Page behavior') }}</h3>
+
+                <Card class="p-5">
+                    <p class="nar-card-title mb-1">{{ t('Scrolling by page type') }}</p>
+                    <p class="nar-note mb-4">{{ t('Share of page views whose visitor scrolled to at least 50%, 75% and 100% of the page.') }}</p>
+                    <DataTable :columns="scrollColumns" :rows="behavior.scroll" :empty="t('No data in this period.')">
+                        <template #cell-page_type="{ value }">{{ labelPageType(value) }}</template>
+                    </DataTable>
+                </Card>
+
+                <Card class="p-5">
+                    <p class="nar-card-title mb-1">{{ t('Repeated clicks') }}</p>
+                    <p class="nar-note mb-4">{{ t('Elements clicked many times in a row, a sign the visitor expected something to happen.') }}</p>
+                    <DataTable :columns="rageColumns" :rows="behavior.rage" :empty="t('No repeated clicks in this period.')">
+                        <template #cell-page_type="{ value }">{{ labelPageType(value) }}</template>
+                    </DataTable>
+                </Card>
+
+                <!-- Șase coloane: pe toată lățimea, una sub alta (pe jumătate de lățime ultima coloană ieșea din card). -->
+                <div class="space-y-6">
+                    <Card class="p-5">
+                        <p class="nar-card-title mb-4">{{ t('Most viewed content bands') }}</p>
+                        <DataTable :columns="bandColumns" :rows="behavior.bands_top" :empty="t('No band views in this period.')">
+                            <template #cell-block_id="{ row }"><a :href="bandUrl(row.block_id)" class="nar-product-link">#{{ row.block_id }}</a></template>
+                        </DataTable>
+                    </Card>
+                    <Card class="p-5">
+                        <p class="nar-card-title mb-1">{{ t('Seen but ignored bands') }}</p>
+                        <p class="nar-note mb-4">{{ t('Many views, low click rate (at least 5 views, under 2% clicks).') }}</p>
+                        <DataTable :columns="bandColumns" :rows="behavior.bands_ignored" :empty="t('No band views in this period.')">
+                            <template #cell-block_id="{ row }"><a :href="bandUrl(row.block_id)" class="nar-product-link">#{{ row.block_id }}</a></template>
+                        </DataTable>
+                    </Card>
+                </div>
+
+                <div class="nar-grid-2">
+                    <Card class="p-5">
+                        <p class="nar-card-title mb-4">{{ t('Filters used') }}</p>
+                        <DataTable :columns="filterColumns" :rows="behavior.filters" :empty="t('No filters used in this period.')" />
+                    </Card>
+                    <Card class="p-5">
+                        <p class="nar-card-title mb-1">{{ t('Pagination depth') }}</p>
+                        <p class="nar-note mb-4">{{ t('Furthest listing page reached per session.') }}</p>
+                        <DataTable :columns="paginationColumns" :rows="behavior.pagination" :empty="t('No pagination in this period.')" />
+                    </Card>
+                </div>
+            </template>
         </template>
     </div>
 </template>
 
 <script setup>
+import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import KpiCard from '../KpiCard.vue'
+import { t } from '../../utils/i18n.js'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
+import DataTable from '../DataTable.vue'
 import { labelEvent, labelPageType } from '../../utils/labels'
 
 const props = defineProps({
@@ -109,10 +163,50 @@ const kpi = computed(() => {
     return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.current ?? 0) : v]))
 })
 const prev = computed(() => {
+    if (!props.dateRange?.compareFrom) { return {} }
+
     const kpis = data.value?.kpis ?? {}
     return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.previous ?? 0) : v]))
 })
 const series = computed(() => data.value?.series ?? [])
+const behavior = computed(() => data.value?.behavior ?? null)
+
+const scrollColumns = computed(() => [
+    { key: 'page_type', label: t('Page type') },
+    { key: 'page_views', label: t('Page views'), align: 'right', format: 'number' },
+    { key: 'reach_50', label: t('Reach 50%'), align: 'right', format: 'percent' },
+    { key: 'reach_75', label: t('Reach 75%'), align: 'right', format: 'percent' },
+    { key: 'reach_100', label: t('Reach 100%'), align: 'right', format: 'percent' },
+])
+const rageColumns = computed(() => [
+    { key: 'element', label: t('Element') },
+    { key: 'page_type', label: t('Page type') },
+    { key: 'page_url', label: t('Page') },
+    { key: 'clicks', label: t('Times'), align: 'right', format: 'number' },
+])
+const bandColumns = computed(() => [
+    { key: 'block_id', label: t('Band') },
+    { key: 'layout', label: t('Layout') },
+    { key: 'page_url', label: t('Page') },
+    { key: 'views', label: t('Views'), align: 'right', format: 'number' },
+    { key: 'clicks', label: t('Clicks'), align: 'right', format: 'number' },
+    { key: 'click_rate', label: t('Click rate'), align: 'right', format: 'percent' },
+])
+const filterColumns = computed(() => [
+    { key: 'filter', label: t('Filter') },
+    { key: 'uses', label: t('Times'), align: 'right', format: 'number' },
+    { key: 'sessions', label: t('Sessions'), align: 'right', format: 'number' },
+])
+const paginationColumns = computed(() => [
+    { key: 'page', label: t('Page reached'), format: 'number' },
+    { key: 'sessions', label: t('Sessions'), align: 'right', format: 'number' },
+])
+
+function bandUrl(id) {
+    const path = `/resources/block-texts/${id}`
+
+    return typeof Nova !== 'undefined' && typeof Nova.url === 'function' ? Nova.url(path) : `/nova${path}`
+}
 
 /** Top 10 events by occurrence count */
 const eventsData = computed(() => {
@@ -151,7 +245,7 @@ async function fetchData() {
         const response = await client.get('/nova-vendor/nova-ai-report/ux', { params })
         data.value = response.data ?? {}
     } catch (e) {
-        error.value = e?.response?.data?.message ?? e.message ?? 'Unknown error'
+        error.value = e?.response?.data?.message ?? e.message ?? t('Unknown error')
         data.value  = null
     } finally {
         loading.value = false

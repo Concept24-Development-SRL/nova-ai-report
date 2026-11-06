@@ -7,6 +7,8 @@ use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class UxController extends Controller
 {
@@ -22,30 +24,8 @@ class UxController extends Controller
         $prevEvents   = (int) ($previous->total_events ?? 0);
         $prevSessions = (int) ($previous->total_unique_sessions ?? 0);
 
-        // scroll_depth_reached_pct: sessions that reached 75%+ scroll
-        // Best-effort: find scroll_depth events with avg_value >= 75
-        $scrollRow = KpiDailyUx::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->where('event_name', 'scroll_depth')
-            ->where('avg_value', '>=', 75)
-            ->selectRaw('SUM(unique_sessions) AS sessions_75plus')
-            ->first();
-
-        $scrollDepthPct = $curSessions > 0
-            ? round((int) ($scrollRow->sessions_75plus ?? 0) / $curSessions * 100, 2)
-            : 0.0;
-
-        // rage_clicks: sum occurrences of rage_click events
-        $rageClicks = (int) KpiDailyUx::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->where('event_name', 'rage_click')
-            ->sum('occurrences');
-
-        // menu_opens: sum occurrences of menu_open events
-        $menuOpens = (int) KpiDailyUx::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->where('event_name', 'menu_open')
-            ->sum('occurrences');
+        $cur  = $this->eventStats($from->toDateString(), $to->toDateString());
+        $prev = $this->eventStats($compareFrom->toDateString(), $compareTo->toDateString());
 
         $series = KpiDailyUx::query()
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
@@ -96,14 +76,157 @@ class UxController extends Controller
             'kpis'    => [
                 'total_events'             => ['current' => $curEvents,   'previous' => $prevEvents,   'delta_pct' => DateRangeRequest::delta($curEvents, $prevEvents)],
                 'unique_sessions'          => ['current' => $curSessions, 'previous' => $prevSessions, 'delta_pct' => DateRangeRequest::delta($curSessions, $prevSessions)],
-                'scroll_depth_reached_pct' => $scrollDepthPct,
-                'rage_clicks'              => $rageClicks,
-                'menu_opens'               => $menuOpens,
+                'scroll_depth_reached_pct' => ['current' => $cur['scroll'], 'previous' => $prev['scroll'], 'delta_pct' => DateRangeRequest::delta($cur['scroll'], $prev['scroll'])],
+                'rage_clicks'              => ['current' => $cur['rage'],   'previous' => $prev['rage'],   'delta_pct' => DateRangeRequest::delta($cur['rage'], $prev['rage'])],
+                'menu_opens'               => ['current' => $cur['menu'],   'previous' => $prev['menu'],   'delta_pct' => DateRangeRequest::delta($cur['menu'], $prev['menu'])],
             ],
             'series'               => $series,
             'breakdown_events'     => $breakdownEvents,
             'breakdown_page_types' => $breakdownPageTypes,
+            'behavior'             => $this->behavior($from->toDateTimeString(), $to->toDateTimeString()),
         ]);
+    }
+
+    /**
+     * Scroll depth (share of page views whose visitor scrolled to 75%+, same rule as the per-page-type table),
+     * rage clicks and menu opens for a period.
+     *
+     * @return array{scroll: float, rage: int, menu: int}
+     */
+    private function eventStats(string $from, string $to): array
+    {
+        $occurrences = fn (string $event): int => (int) KpiDailyUx::query()
+            ->whereBetween('date', [$from, $to])
+            ->where('event_name', $event)
+            ->sum('occurrences');
+
+        return [
+            'scroll' => $this->scrollReach75("{$from} 00:00:00", "{$to} 23:59:59.999"),
+            'rage'   => $occurrences('rage_click'),
+            'menu'   => $occurrences('menu_open'),
+        ];
+    }
+
+    /** Share of page views (raw events) reaching 75% scroll; 0 without `kpi_events`. */
+    private function scrollReach75(string $from, string $to): float
+    {
+        if (! Schema::hasTable('kpi_events')) {
+            return 0.0;
+        }
+
+        $range = [$from, $to];
+        $views = DB::table('kpi_events')->where('event_name', 'page_view')->whereBetween('created_at', $range)->count();
+        $deep  = DB::query()->fromSub(
+            DB::table('kpi_events')->where('event_name', 'scroll_depth')->whereBetween('created_at', $range)
+                ->selectRaw('session_id, page_url, MAX(numeric_value) AS depth')->groupBy('session_id', 'page_url'),
+            'm'
+        )->where('depth', '>=', 75)->count();
+
+        return $views > 0 ? round(min($deep, $views) / $views * 100, 2) : 0.0;
+    }
+
+    /**
+     * Raw-event behaviour blocks (scroll per page type, rage clicks, content bands, filters, pagination).
+     * `null` when the Kpi module has no `kpi_events` table.
+     *
+     * @return array<string, array<int, array<string, mixed>>>|null
+     */
+    private function behavior(string $from, string $to): ?array
+    {
+        if (! Schema::hasTable('kpi_events')) {
+            return null;
+        }
+
+        $events = fn (string $name) => DB::table('kpi_events')->where('event_name', $name)->whereBetween('created_at', [$from, $to]);
+
+        $views = $events('page_view')->selectRaw('page_type, COUNT(*) AS views')->groupBy('page_type')->pluck('views', 'page_type');
+
+        $maxScroll = $events('scroll_depth')
+            ->whereNotNull('numeric_value')
+            ->selectRaw('page_type, session_id, page_url, MAX(numeric_value) AS depth')
+            ->groupBy('page_type', 'session_id', 'page_url');
+
+        $scrollRows = DB::query()->fromSub($maxScroll, 'm')
+            ->selectRaw('page_type, COUNT(*) AS tracked, SUM(depth >= 50) AS p50, SUM(depth >= 75) AS p75, SUM(depth >= 100) AS p100')
+            ->groupBy('page_type')
+            ->get()
+            ->keyBy('page_type');
+
+        $scroll = collect($views->keys())->merge($scrollRows->keys())->unique()->map(function ($type) use ($views, $scrollRows) {
+            $pv  = (int) ($views[$type] ?? 0);
+            $row = $scrollRows[$type] ?? null;
+            $pct = fn ($n) => $pv > 0 ? round(min((int) $n, $pv) / $pv * 100, 1) : 0.0;
+
+            return [
+                'page_type'  => $type,
+                'page_views' => $pv,
+                'reach_50'   => $pct($row->p50 ?? 0),
+                'reach_75'   => $pct($row->p75 ?? 0),
+                'reach_100'  => $pct($row->p100 ?? 0),
+            ];
+        })->sortByDesc('page_views')->values()->all();
+
+        $rage = $events('rage_click')
+            ->selectRaw('string_value AS element, page_type, page_url, COUNT(*) AS clicks')
+            ->groupBy('string_value', 'page_type', 'page_url')
+            ->orderByRaw('COUNT(*) DESC')
+            ->limit(15)
+            ->get()
+            ->map(fn ($r) => ['element' => $r->element, 'page_type' => $r->page_type, 'page_url' => $r->page_url, 'clicks' => (int) $r->clicks])
+            ->all();
+
+        $bands = DB::table('kpi_events')
+            ->whereIn('event_name', ['band_view', 'band_click'])
+            ->whereBetween('created_at', [$from, $to])
+            ->selectRaw("params->>'$.block_id' AS block_id, MAX(params->>'$.layout') AS layout, page_url, SUM(event_name = 'band_view') AS views, SUM(event_name = 'band_click') AS clicks")
+            ->groupByRaw("params->>'$.block_id', page_url")
+            ->havingRaw('block_id IS NOT NULL')
+            ->get()
+            ->map(fn ($r) => [
+                'block_id'   => (int) $r->block_id,
+                'layout'     => $r->layout,
+                'page_url'   => $r->page_url,
+                'views'      => (int) $r->views,
+                'clicks'     => (int) $r->clicks,
+                'click_rate' => $r->views > 0 ? round($r->clicks / $r->views * 100, 2) : null,
+            ]);
+
+        $topViewed = $bands->sortByDesc('views')->take(10)->values()->all();
+        $ignored   = $bands->where('views', '>=', 5)->where('click_rate', '<', 2)->sortBy([['click_rate', 'asc'], ['views', 'desc']])->take(10)->values()->all();
+
+        $filters = $events('filter_used')
+            ->whereNotNull('params')
+            ->selectRaw("params->>'$.filter' AS filter, COUNT(*) AS uses, COUNT(DISTINCT session_id) AS sessions")
+            ->groupByRaw("params->>'$.filter'")
+            ->havingRaw('filter IS NOT NULL')
+            ->orderByRaw('COUNT(*) DESC')
+            ->limit(10)
+            ->get()
+            ->map(fn ($r) => ['filter' => $r->filter, 'uses' => (int) $r->uses, 'sessions' => (int) $r->sessions])
+            ->all();
+
+        $maxPage = $events('pagination_click')
+            ->whereNotNull('numeric_value')
+            ->selectRaw('session_id, MAX(numeric_value) AS page')
+            ->groupBy('session_id');
+
+        $pagination = DB::query()->fromSub($maxPage, 'p')
+            ->selectRaw('page, COUNT(*) AS sessions')
+            ->groupBy('page')
+            ->orderBy('page')
+            ->limit(15)
+            ->get()
+            ->map(fn ($r) => ['page' => (int) $r->page, 'sessions' => (int) $r->sessions])
+            ->all();
+
+        return [
+            'scroll'        => $scroll,
+            'rage'          => $rage,
+            'bands_top'     => $topViewed,
+            'bands_ignored' => $ignored,
+            'filters'       => $filters,
+            'pagination'    => $pagination,
+        ];
     }
 
     private function aggregatePeriod(string $from, string $to): object

@@ -23,15 +23,10 @@ export function formatValue(value, format = 'number', currency = 'RON') {
 
     switch (format) {
         case 'currency':
-            return new Intl.NumberFormat('ro-RO', {
-                style: 'currency',
-                currency,
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-            }).format(num)
+            return `${decimal(num, 2)} ${currency}`
 
         case 'percent':
-            return num.toFixed(2) + '%'
+            return `${decimal(num, 2)}%`
 
         case 'duration': {
             const totalSeconds = Math.round(num)
@@ -42,8 +37,19 @@ export function formatValue(value, format = 'number', currency = 'RON') {
 
         case 'number':
         default:
-            return new Intl.NumberFormat('ro-RO').format(num)
+            return decimal(num, 0, 2)
     }
+}
+
+/**
+ * Romanian number format: comma decimals, dot thousands ("1.299,92") - the dot is forced even for 4-digit numbers.
+ */
+export function decimal(num, minDigits = 0, maxDigits = minDigits) {
+    return new Intl.NumberFormat('ro-RO', {
+        minimumFractionDigits: minDigits,
+        maximumFractionDigits: maxDigits,
+        useGrouping: 'always',
+    }).format(num)
 }
 
 /**
@@ -58,27 +64,23 @@ export function formatDelta(delta) {
     }
 
     const sign = delta >= 0 ? '+' : '−'
-    const abs = Math.abs(delta).toFixed(1)
 
-    return `${sign}${abs}%`
+    return `${sign}${decimal(Math.abs(delta), 1)}%`
 }
 
 /**
- * Return Tailwind color classes for a delta value.
+ * Text colour class (defined in tool.css, with dark theme) for a delta value.
  *
  * @param {number|null} delta
- * @param {boolean} inverse  — when true, negative delta is good (e.g. bounce rate)
+ * @param {boolean} inverse  - when true, negative delta is good (e.g. bounce rate)
  * @returns {string}
  */
 export function deltaColorClass(delta, inverse = false) {
     if (delta === null || delta === undefined || isNaN(delta)) {
-        return 'text-gray-400 dark:text-gray-500'
+        return 'nar-text-muted'
     }
 
-    const positive = delta >= 0
-    const isGood = inverse ? !positive : positive
+    const isGood = inverse ? delta < 0 : delta >= 0
 
-    return isGood
-        ? 'text-green-600 dark:text-green-400'
-        : 'text-red-600 dark:text-red-400'
+    return isGood ? 'nar-text-good' : 'nar-text-bad'
 }

@@ -345,6 +345,45 @@ LIMIT 10;
 - Citează coloanele explicit; evită `SELECT *` pe tabele mari.
 - Limita de rânduri = 10000 (sanitizer-ul aplică LIMIT automat dacă nu îl specifici).
 
+### Canale de vânzare (asistentul AI al magazinului, trafic din asistenți AI)
+- `kpi_events.source` spune **cine a emis** evenimentul (`frontend` = browserul, `backend` = serverul), nu canalul. Evenimentele din browser și cele de pe server ale aceleiași vizite au același `session_id`.
+- **Asistentul AI din magazin**: un click pe un produs recomandat în chat e `event_name = 'select_item'` cu `params->>'$.channel' = 'assistant'` și `params->>'$.action'` = `view` (a deschis produsul) sau `add_to_cart` (l-a pus în coș din chat). O comandă se **atribuie asistentului** când produsul cumpărat (`purchase`, câte un rând pe linia de comandă, `numeric_value` = totalul liniei) a fost atins din asistent în aceeași sesiune, înainte de cumpărare.
+- **Trafic din asistenți AI externi** (ChatGPT, Perplexity, Gemini, Copilot, Claude...): `kpi_sessions.medium = 'ai'`, iar `kpi_sessions.source` = domeniul (ex. `chatgpt.com`); `has_purchase` / `total_value` = dacă vizita s-a încheiat cu o comandă și valoarea ei.
+- Când utilizatorul întreabă de „vânzări din asistent”, „conversii din chat” sau „trafic din ChatGPT / AI”, folosește aceste reguli (sunt singura sursă pentru canale; tabelele operaționale nu le cunosc).
+
+```sql
+-- Comenzi și valoare atribuite asistentului AI într-un interval
+SELECT COUNT(DISTINCT p.order_id) AS comenzi, ROUND(SUM(p.numeric_value), 2) AS valoare_produse
+FROM kpi_events p
+WHERE p.event_name = 'purchase' AND p.created_at >= '2026-11-01' AND p.created_at < '2026-12-01'
+  AND EXISTS (SELECT 1 FROM kpi_events a
+              WHERE a.event_name = 'select_item' AND a.params->>'$.channel' = 'assistant'
+                AND a.session_id = p.session_id AND a.product_id = p.product_id AND a.created_at <= p.created_at);
+
+-- Vizite din asistenți AI externi, pe sursă
+SELECT source, COUNT(*) AS sesiuni, SUM(has_purchase) AS cu_comanda, ROUND(SUM(total_value), 2) AS valoare
+FROM kpi_sessions WHERE medium = 'ai' AND started_at >= '2026-11-01' AND started_at < '2026-12-01'
+GROUP BY source ORDER BY sesiuni DESC;
+```
+
+### Comportament și căutare (evenimente din `kpi_events`)
+- **Căutare**: `search_performed` (`string_value` = termenul normalizat, lowercase; `numeric_value` = numărul de rezultate; o dată pe termen/sesiune), `no_results` (aceeași căutare cu 0 rezultate), `search_result_click` (click pe un rezultat; legătura cu căutarea se face prin `session_id`).
+- **Benzi de conținut**: `band_view` (banda a fost ≥ 50% vizibilă ≥ 1 s, o dată pe pagină) și `band_click`; `params->>'$.block_id'` = id-ul benzii (id-ul benzii blockText), `params->>'$.layout'`, `params->>'$.position'`; la `band_click` și `params->>'$.target'` (`product`, `link`, `button`). Rata de click = `band_click` / `band_view`.
+- **Comportament**: `page_view` (`page_type`), `scroll_depth` (`numeric_value` = % atins; ia maximul pe sesiune + pagină), `rage_click` (`string_value` = elementul apăsat repetat), `filter_used` (`params->>'$.filter'`, `params->>'$.value'`), `pagination_click` (`numeric_value` = pagina nouă).
+- Evenimente noi de pe server: `voucher_applied` / `voucher_failed` (`string_value` = codul), `payment_success` / `payment_error` (`params->>'$.method'`), `return_requested`, `user_signed_in`, `newsletter_signup`.
+
+```sql
+-- Termeni căutați fără rezultate, cei mai frecvenți
+SELECT LOWER(TRIM(string_value)) AS termen, COUNT(*) AS de_cate_ori
+FROM kpi_events WHERE event_name = 'no_results' AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
+GROUP BY termen ORDER BY de_cate_ori DESC LIMIT 20;
+
+-- Benzi văzute dar ignorate (vizualizări vs clickuri)
+SELECT params->>'$.block_id' AS banda, SUM(event_name = 'band_view') AS vizualizari, SUM(event_name = 'band_click') AS clickuri
+FROM kpi_events WHERE event_name IN ('band_view', 'band_click') AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
+GROUP BY banda HAVING vizualizari >= 5 ORDER BY clickuri / vizualizari ASC, vizualizari DESC LIMIT 20;
+```
+
 ### Tabele KPI (schema eager — folosește direct, fără apel `get_table_schema`)
 {$kpiDdl}
 

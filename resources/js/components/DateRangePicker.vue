@@ -8,10 +8,10 @@
                 class="px-3 py-1.5 rounded border text-xs font-medium transition-colors"
                 :class="activePreset === preset.key
                     ? 'bg-primary-500 border-primary-500 text-white'
-                    : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400'"
+                    : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 nar-text-strong hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400'"
                 @click="selectPreset(preset.key)"
             >
-                {{ preset.label }}
+                {{ t(preset.label) }}
             </button>
         </div>
 
@@ -24,7 +24,7 @@
                     class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
                     @change="onCustomDate('from', $event.target.value)"
                 />
-                <span class="text-gray-400 dark:text-gray-500 text-xs">→</span>
+                <span class="nar-text-muted text-xs">→</span>
                 <input
                     type="date"
                     :value="local.to"
@@ -36,19 +36,19 @@
 
         <!-- Compare toggle -->
         <div class="flex items-center gap-1.5 border-l border-gray-200 dark:border-gray-600 pl-2">
-            <label class="flex items-center gap-1.5 cursor-pointer select-none text-gray-600 dark:text-gray-300 text-xs font-medium">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none nar-text-strong text-xs font-medium">
                 <input
                     type="checkbox"
                     :checked="compareEnabled"
                     class="rounded border-gray-300 dark:border-gray-600 text-primary-500 focus:ring-primary-500 w-3.5 h-3.5"
                     @change="toggleCompare($event.target.checked)"
                 />
-                Compare
+                {{ t('Compare') }}
             </label>
 
             <template v-if="compareEnabled">
                 <div class="flex items-center gap-2 pl-1">
-                    <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+                    <label class="flex items-center gap-1 text-xs nar-text-strong cursor-pointer">
                         <input
                             type="radio"
                             value="auto"
@@ -56,9 +56,9 @@
                             class="text-primary-500 focus:ring-primary-500 w-3 h-3"
                             @change="setCompareMode('auto')"
                         />
-                        Previous period
+                        {{ t('Previous period') }}
                     </label>
-                    <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+                    <label class="flex items-center gap-1 text-xs nar-text-strong cursor-pointer">
                         <input
                             type="radio"
                             value="custom"
@@ -66,7 +66,7 @@
                             class="text-primary-500 focus:ring-primary-500 w-3 h-3"
                             @change="setCompareMode('custom')"
                         />
-                        Custom
+                        {{ t('Custom') }}
                     </label>
 
                     <template v-if="compareMode === 'custom'">
@@ -76,7 +76,7 @@
                             class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
                             @change="onCustomDate('compareFrom', $event.target.value)"
                         />
-                        <span class="text-gray-400 dark:text-gray-500 text-xs">→</span>
+                        <span class="nar-text-muted text-xs">→</span>
                         <input
                             type="date"
                             :value="local.compareTo"
@@ -86,7 +86,7 @@
                     </template>
 
                     <template v-else>
-                        <span class="text-xs text-gray-400 dark:text-gray-500 italic">
+                        <span class="text-xs nar-text-muted italic">
                             {{ local.compareFrom }} → {{ local.compareTo }}
                         </span>
                     </template>
@@ -99,6 +99,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import dayjs from 'dayjs'
+import { t } from '../utils/i18n.js'
 
 const props = defineProps({
     modelValue: {
@@ -112,12 +113,12 @@ const emit = defineEmits(['update:modelValue'])
 // ─── Presets ─────────────────────────────────────────────────────────────────
 
 const presets = [
-    { key: '7d',     label: '7d' },
-    { key: '30d',    label: '30d' },
-    { key: '90d',    label: '90d' },
-    { key: 'mtd',    label: 'MTD' },
-    { key: 'qtd',    label: 'QTD' },
-    { key: 'ytd',    label: 'YTD' },
+    { key: '7d',     label: '7 days' },
+    { key: '30d',    label: '30 days' },
+    { key: '90d',    label: '90 days' },
+    { key: 'mtd',    label: 'This month' },
+    { key: 'qtd',    label: 'This quarter' },
+    { key: 'ytd',    label: 'This year' },
     { key: 'custom', label: 'Custom' },
 ]
 
@@ -169,7 +170,7 @@ function computePriorPeriod(from, to) {
 // ─── State ────────────────────────────────────────────────────────────────────
 
 const activePreset  = ref('30d')
-const compareEnabled = ref(false)
+const compareEnabled = ref(true)
 const compareMode   = ref('auto') // 'auto' | 'custom'
 
 function buildInitial() {
@@ -215,6 +216,12 @@ function onCustomDate(field, value) {
 
 function toggleCompare(enabled) {
     compareEnabled.value = enabled
+
+    if (enabled && (compareMode.value === 'auto' || !local.value.compareFrom)) {
+        const { compareFrom, compareTo } = computePriorPeriod(local.value.from, local.value.to)
+        local.value = { ...local.value, compareFrom, compareTo }
+    }
+
     emitChange()
 }
 
@@ -247,8 +254,8 @@ watch(
             local.value = {
                 from:        val.from,
                 to:          val.to,
-                compareFrom: val.compareFrom ?? '',
-                compareTo:   val.compareTo   ?? '',
+                compareFrom: val.compareFrom ?? local.value.compareFrom,
+                compareTo:   val.compareTo   ?? local.value.compareTo,
             }
         }
     },

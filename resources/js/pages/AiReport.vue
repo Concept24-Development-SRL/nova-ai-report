@@ -41,7 +41,7 @@
                 @click="activeTab = tab.key"
             >
                 <span class="nar-tab__icon" v-html="tab.icon" />
-                <span>{{ tab.label }}</span>
+                <span>{{ t(tab.label) }}</span>
             </button>
         </div>
 
@@ -62,10 +62,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import dayjs from 'dayjs'
+import { t } from '../utils/i18n.js'
 import DateRangePicker from '../components/DateRangePicker.vue'
 import OverviewTab from '../components/tabs/OverviewTab.vue'
 import SalesTab from '../components/tabs/SalesTab.vue'
 import TrafficTab from '../components/tabs/TrafficTab.vue'
+import SearchTab from '../components/tabs/SearchTab.vue'
 import UxTab from '../components/tabs/UxTab.vue'
 import ProductsTab from '../components/tabs/ProductsTab.vue'
 import FunnelsTab from '../components/tabs/FunnelsTab.vue'
@@ -79,15 +81,16 @@ const dateRange = ref({
     compareTo:   today.subtract(30, 'day').format('YYYY-MM-DD'),
 })
 
-const KPI_TABS = new Set(['overview', 'sales', 'traffic', 'ux', 'products', 'funnels'])
+const KPI_TABS = new Set(['overview', 'sales', 'traffic', 'ux', 'products', 'search', 'funnels'])
 
 const allTabs = [
     { key: 'bi-agent',  label: 'BI Agent',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
     { key: 'overview',  label: 'Overview',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>' },
     { key: 'sales',     label: 'Sales',     icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' },
     { key: 'traffic',   label: 'Traffic',   icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>' },
-    { key: 'ux',        label: 'UX',        icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' },
+    { key: 'ux',        label: 'Behavior',        icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' },
     { key: 'products',  label: 'Products',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>' },
+    { key: 'search',    label: 'Search analytics',    icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' },
     { key: 'funnels',   label: 'Funnels',   icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>' },
 ]
 
@@ -103,6 +106,7 @@ const tabComponents = {
     traffic: TrafficTab,
     ux: UxTab,
     products: ProductsTab,
+    search: SearchTab,
     funnels: FunnelsTab,
 }
 

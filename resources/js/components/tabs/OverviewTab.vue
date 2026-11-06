@@ -1,86 +1,78 @@
 import axios from 'axios'
 <template>
     <div>
-        <!-- Loading -->
-        <div v-if="loading" class="text-gray-500 py-8 text-center text-sm">Loading...</div>
+        <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <!-- Error -->
-        <div v-else-if="error" class="text-red-600 py-4 text-sm">
-            Failed to load: {{ error.message }}
+        <div v-else-if="error" class="nar-text-bad py-4 text-sm">
+            {{ t('Failed to load') }}: {{ error.message }}
         </div>
 
+        <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
-            <!-- KPI Cards -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
-                <KpiCard
-                    label="Revenue"
-                    :value="kpi('revenue')"
-                    :previous="prev('revenue')"
-                    format="currency"
-                    icon="fas fa-dollar-sign"
-                />
-                <KpiCard
-                    label="Orders"
-                    :value="kpi('orders')"
-                    :previous="prev('orders')"
-                    format="number"
-                    icon="fas fa-shopping-cart"
-                />
-                <KpiCard
-                    label="Conversion Rate"
-                    :value="kpi('conversion_rate')"
-                    :previous="prev('conversion_rate')"
-                    format="percent"
-                    icon="fas fa-percent"
-                />
-                <KpiCard
-                    label="Sessions"
-                    :value="kpi('sessions')"
-                    :previous="prev('sessions')"
-                    format="number"
-                    icon="fas fa-users"
-                />
-                <KpiCard
-                    label="Avg. Order Value"
-                    :value="kpi('aov')"
-                    :previous="prev('aov')"
-                    format="currency"
-                    icon="fas fa-receipt"
-                />
-                <KpiCard
-                    label="Unique Users"
-                    :value="kpi('unique_users')"
-                    :previous="prev('unique_users')"
-                    format="number"
-                    icon="fas fa-user"
-                />
-                <KpiCard
-                    label="Cart Abandonment"
-                    :value="kpi('cart_abandonment_rate')"
-                    :previous="prev('cart_abandonment_rate')"
-                    format="percent"
-                    icon="fas fa-shopping-basket"
-                    :inverse="true"
-                />
+            <div class="nar-kpi-grid mb-6">
+                <KpiCard :label="t('Revenue')" :value="kpi('revenue')" :previous="prev('revenue')" format="currency" icon="fas fa-dollar-sign" />
+                <KpiCard :label="t('Orders')" :value="kpi('orders_count')" :previous="prev('orders_count')" format="number" icon="fas fa-shopping-cart" />
+                <KpiCard :label="t('Conversion Rate')" :value="kpi('conversion_rate')" :previous="prev('conversion_rate')" format="percent" icon="fas fa-percent" />
+                <KpiCard :label="t('Sessions')" :value="kpi('sessions')" :previous="prev('sessions')" format="number" icon="fas fa-users" />
+                <KpiCard :label="t('Avg. Order Value')" :value="kpi('aov')" :previous="prev('aov')" format="currency" icon="fas fa-receipt" />
+                <KpiCard :label="t('Unique Users')" :value="kpi('unique_users')" :previous="prev('unique_users')" format="number" icon="fas fa-user" />
+                <KpiCard :label="t('Cart Abandonment')" :value="kpi('cart_abandonment_rate')" :previous="prev('cart_abandonment_rate')" format="percent" icon="fas fa-shopping-basket" :inverse="true" />
             </div>
 
-            <!-- Trend chart: revenue + orders -->
+            <!-- Sales channels: hidden when the Kpi module is off (API returns null) -->
+            <section v-if="channels" class="mb-6">
+                <h3 class="nar-section-title">{{ t('Sales channels') }}</h3>
+
+                <div class="nar-channel-group">
+                    <h4 class="nar-channel-group__title">{{ t('In-store AI assistant') }}</h4>
+                    <div class="nar-kpi-grid">
+                        <KpiCard :label="t('Clicks on recommended products')" :value="assistant.current.clicks" :previous="assistant.previous.clicks" format="number" icon="fas fa-hand-pointer" />
+                        <KpiCard :label="t('Attributed orders')" :value="assistant.current.orders" :previous="assistant.previous.orders" format="number" icon="fas fa-shopping-bag" />
+                        <KpiCard :label="t('Attributed value')" :value="assistant.current.revenue" :previous="assistant.previous.revenue" format="currency" icon="fas fa-coins" />
+                    </div>
+                    <p class="nar-note">
+                        {{ t('An order is attributed to the assistant when the purchased product was clicked from the assistant in the same session, before the purchase. Value = the product lines only.') }}
+                    </p>
+                </div>
+
+                <div class="nar-channel-group">
+                    <h4 class="nar-channel-group__title">{{ t('Traffic from AI assistants') }}</h4>
+                    <div class="nar-kpi-grid">
+                        <KpiCard :label="t('Visits')" :value="aiTraffic.current.sessions" :previous="aiTraffic.previous.sessions" format="number" icon="fas fa-robot" />
+                        <KpiCard :label="t('Orders')" :value="aiTraffic.current.conversions" :previous="aiTraffic.previous.conversions" format="number" icon="fas fa-shopping-bag" />
+                        <KpiCard :label="t('Value')" :value="aiTraffic.current.revenue" :previous="aiTraffic.previous.revenue" format="currency" icon="fas fa-coins" />
+                        <Card class="nar-kpi-card">
+                            <span class="nar-kpi-card__label">{{ t('Sources') }}</span>
+                            <ul v-if="aiTraffic.current.by_source.length" class="nar-source-list">
+                                <li v-for="row in aiTraffic.current.by_source" :key="row.source">
+                                    <span class="truncate">{{ row.source }}</span>
+                                    <span class="tabular-nums font-semibold">{{ formatValue(row.sessions, 'number') }}</span>
+                                </li>
+                            </ul>
+                            <span v-else class="nar-text-muted text-xs">{{ t('No visits from AI assistants in this period.') }}</span>
+                        </Card>
+                    </div>
+                    <p class="nar-note">
+                        {{ t('Visits that arrive from ChatGPT, Perplexity, Gemini, Copilot, Claude and similar assistants (medium "ai"). Orders and value = visits that ended with a purchase.') }}
+                    </p>
+                </div>
+            </section>
+
             <Card class="p-5 mb-6">
-                <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Revenue &amp; Orders Trend</h3>
+                <h3 class="nar-card-title mb-4">{{ t('Revenue & Orders Trend') }}</h3>
                 <KpiTrendChart
                     :series="data.series ?? []"
                     :metrics="[
-                        { key: 'revenue', label: 'Revenue', color: '#3b82f6', yAxisID: 'y' },
-                        { key: 'orders',  label: 'Orders',  color: '#10b981', yAxisID: 'y1' },
+                        { key: 'revenue', label: t('Revenue'), color: '#3b82f6', yAxisID: 'y', format: 'currency' },
+                        { key: 'orders',  label: t('Orders'),  color: '#10b981', yAxisID: 'y1', format: 'number' },
                     ]"
                     type="area"
                     :height="300"
                 />
             </Card>
 
-            <!-- Traffic source breakdown -->
             <Card class="p-5" v-if="breakdownData.length > 0">
-                <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Revenue by Traffic Source</h3>
+                <h3 class="nar-card-title mb-4">{{ t('Revenue by Traffic Source') }}</h3>
                 <div class="max-w-sm mx-auto">
                     <KpiPartitionChart :data="breakdownData" :height="280" />
                 </div>
@@ -90,10 +82,13 @@ import axios from 'axios'
 </template>
 
 <script setup>
+import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, watch, onMounted, computed } from 'vue'
 import KpiCard from '../KpiCard.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
+import { t } from '../../utils/i18n.js'
+import { formatValue } from '../../utils/format.js'
 
 const props = defineProps({
     dateRange: {
@@ -112,11 +107,30 @@ function kpi(key) {
     return data.value?.kpis?.[key]?.current ?? 0
 }
 
+const compareOn = computed(() => Boolean(props.dateRange?.compareFrom))
+
 function prev(key) {
-    return data.value?.kpis?.[key]?.previous ?? null
+    return compareOn.value ? (data.value?.kpis?.[key]?.previous ?? null) : null
 }
 
 const breakdownData = computed(() => data.value?.breakdown ?? [])
+
+const channels = computed(() => data.value?.channels ?? null)
+
+const emptyAssistant = { clicks: 0, orders: 0, revenue: 0 }
+const emptyAiTraffic = { sessions: 0, conversions: 0, revenue: 0, by_source: [] }
+
+const nullified = (empty) => Object.fromEntries(Object.keys(empty).map((k) => [k, null]))
+
+const assistant = computed(() => ({
+    current:  { ...emptyAssistant, ...(channels.value?.assistant?.current ?? {}) },
+    previous: compareOn.value ? { ...emptyAssistant, ...(channels.value?.assistant?.previous ?? {}) } : nullified(emptyAssistant),
+}))
+
+const aiTraffic = computed(() => ({
+    current:  { ...emptyAiTraffic, ...(channels.value?.ai_traffic?.current ?? {}) },
+    previous: compareOn.value ? { ...emptyAiTraffic, ...(channels.value?.ai_traffic?.previous ?? {}) } : nullified(emptyAiTraffic),
+}))
 
 // ─── Fetch ────────────────────────────────────────────────────────────────────
 

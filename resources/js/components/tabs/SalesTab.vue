@@ -1,109 +1,44 @@
 import axios from 'axios'
 <template>
     <div>
-        <!-- Loading -->
-        <div v-if="loading" class="text-gray-500 py-8 text-center text-sm">Loading...</div>
+        <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <!-- Error -->
-        <div v-else-if="error" class="text-red-600 py-4 text-sm">
-            Failed to load: {{ error.message }}
+        <div v-else-if="error" class="nar-text-bad py-4 text-sm">
+            {{ t('Failed to load') }}: {{ error.message }}
         </div>
 
+        <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
-            <!-- KPI Cards -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
-                <KpiCard
-                    label="Revenue"
-                    :value="kpi('revenue')"
-                    :previous="prev('revenue')"
-                    format="currency"
-                    icon="fas fa-dollar-sign"
-                />
-                <KpiCard
-                    label="Orders"
-                    :value="kpi('orders_count')"
-                    :previous="prev('orders_count')"
-                    format="number"
-                    icon="fas fa-shopping-cart"
-                />
-                <KpiCard
-                    label="Avg. Order Value"
-                    :value="kpi('aov')"
-                    :previous="prev('aov')"
-                    format="currency"
-                    icon="fas fa-receipt"
-                />
-                <KpiCard
-                    label="Units Sold"
-                    :value="kpi('units_sold')"
-                    :previous="prev('units_sold')"
-                    format="number"
-                    icon="fas fa-box"
-                />
-                <KpiCard
-                    label="New Customers"
-                    :value="kpi('new_customers')"
-                    :previous="prev('new_customers')"
-                    format="number"
-                    icon="fas fa-user-plus"
-                />
-                <KpiCard
-                    label="Returning Customers"
-                    :value="kpi('returning_customers')"
-                    :previous="prev('returning_customers')"
-                    format="number"
-                    icon="fas fa-user-check"
-                />
-                <KpiCard
-                    label="Cancelled Orders"
-                    :value="kpi('cancelled_orders')"
-                    :previous="prev('cancelled_orders')"
-                    format="number"
-                    icon="fas fa-times-circle"
-                    :inverse="true"
-                />
-                <KpiCard
-                    label="Discount Total"
-                    :value="kpi('discount_total')"
-                    :previous="prev('discount_total')"
-                    format="currency"
-                    icon="fas fa-tag"
-                    :inverse="true"
-                />
-                <KpiCard
-                    label="Conversion Rate"
-                    :value="kpi('conversion_rate')"
-                    :previous="prev('conversion_rate')"
-                    format="percent"
-                    icon="fas fa-percent"
-                />
-                <KpiCard
-                    label="Cart Abandonment"
-                    :value="kpi('cart_abandonment_rate')"
-                    :previous="prev('cart_abandonment_rate')"
-                    format="percent"
-                    icon="fas fa-shopping-basket"
-                    :inverse="true"
-                />
+            <div class="nar-kpi-grid mb-6">
+                <KpiCard :label="t('Revenue')" :value="kpi('revenue')" :previous="prev('revenue')" format="currency" icon="fas fa-dollar-sign" />
+                <KpiCard :label="t('Orders')" :value="kpi('orders_count')" :previous="prev('orders_count')" format="number" icon="fas fa-shopping-cart" />
+                <KpiCard :label="t('Avg. Order Value')" :value="kpi('aov')" :previous="prev('aov')" format="currency" icon="fas fa-receipt" />
+                <KpiCard :label="t('Units Sold')" :value="kpi('units_sold')" :previous="prev('units_sold')" format="number" icon="fas fa-box" />
+                <KpiCard :label="t('New Customers')" :value="kpi('new_customers')" :previous="prev('new_customers')" format="number" icon="fas fa-user-plus" />
+                <KpiCard :label="t('Returning Customers')" :value="kpi('returning_customers')" :previous="prev('returning_customers')" format="number" icon="fas fa-user-check" />
+                <KpiCard :label="t('Cancelled Orders')" :value="kpi('cancelled_orders')" :previous="prev('cancelled_orders')" format="number" icon="fas fa-times-circle" :inverse="true" />
+                <KpiCard :label="t('Discount Total')" :value="kpi('discount_total')" :previous="prev('discount_total')" format="currency" icon="fas fa-tag" :inverse="true" />
+                <KpiCard :label="t('Conversion Rate')" :value="kpi('conversion_rate')" :previous="prev('conversion_rate')" format="percent" icon="fas fa-percent" />
+                <KpiCard :label="t('Cart Abandonment')" :value="kpi('cart_abandonment_rate')" :previous="prev('cart_abandonment_rate')" format="percent" icon="fas fa-shopping-basket" :inverse="true" />
+                <KpiCard :label="t('Abandoned Carts')" :value="kpi('abandoned_carts_count')" :previous="prev('abandoned_carts_count')" format="number" icon="fas fa-cart-arrow-down" :inverse="true" />
+                <KpiCard :label="t('Abandoned Carts Value')" :value="kpi('abandoned_carts_value')" :previous="prev('abandoned_carts_value')" format="currency" icon="fas fa-hand-holding-usd" :inverse="true" />
             </div>
 
-            <!-- Trend chart: daily revenue + orders -->
             <Card class="p-5 mb-6">
-                <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Daily Revenue &amp; Orders</h3>
+                <h3 class="nar-card-title mb-4">{{ t('Daily Revenue & Orders') }}</h3>
                 <KpiTrendChart
                     :series="data.series ?? []"
                     :metrics="[
-                        { key: 'revenue', label: 'Revenue', color: '#3b82f6', yAxisID: 'y' },
-                        { key: 'orders',  label: 'Orders',  color: '#10b981', yAxisID: 'y1' },
+                        { key: 'revenue', label: t('Revenue'), color: '#3b82f6', yAxisID: 'y', format: 'currency' },
+                        { key: 'orders',  label: t('Orders'),  color: '#10b981', yAxisID: 'y1', format: 'number' },
                     ]"
                     type="area"
                     :height="300"
                 />
             </Card>
 
-            <!-- Comparison table -->
             <Card class="p-5">
-                <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Current vs. Previous Period</h3>
+                <h3 class="nar-card-title mb-4">{{ t('Current vs. Previous Period') }}</h3>
                 <KpiComparisonTable :rows="comparisonRows" />
             </Card>
         </template>
@@ -111,10 +46,12 @@ import axios from 'axios'
 </template>
 
 <script setup>
+import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, watch, onMounted, computed } from 'vue'
 import KpiCard from '../KpiCard.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiComparisonTable from '../KpiComparisonTable.vue'
+import { t } from '../../utils/i18n.js'
 
 const props = defineProps({
     dateRange: {
@@ -134,7 +71,7 @@ function kpi(key) {
 }
 
 function prev(key) {
-    return data.value?.kpis?.[key]?.previous ?? null
+    return props.dateRange?.compareFrom ? (data.value?.kpis?.[key]?.previous ?? null) : null
 }
 
 const comparisonRows = computed(() => {
@@ -149,10 +86,12 @@ const comparisonRows = computed(() => {
         { key: 'discount_total',       label: 'Discount Total',       format: 'currency', inverse: true },
         { key: 'conversion_rate',      label: 'Conversion Rate',      format: 'percent' },
         { key: 'cart_abandonment_rate',label: 'Cart Abandonment',     format: 'percent',  inverse: true },
+        { key: 'abandoned_carts_count',label: 'Abandoned Carts',      format: 'number',   inverse: true },
+        { key: 'abandoned_carts_value',label: 'Abandoned Carts Value',format: 'currency', inverse: true },
     ]
 
     return definitions.map((def) => ({
-        label:    def.label,
+        label:    t(def.label),
         current:  data.value?.kpis?.[def.key]?.current  ?? 0,
         previous: data.value?.kpis?.[def.key]?.previous ?? 0,
         format:   def.format,

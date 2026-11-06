@@ -1,77 +1,70 @@
 <template>
-    <div :style="{ minHeight: height + 'px' }">
+    <div>
         <!-- Empty state -->
         <div
-            v-if="!hasSteps"
-            class="flex items-center justify-center text-gray-400 dark:text-gray-500 text-sm"
-            :style="{ height: height + 'px' }"
+            v-if="!hasData"
+            class="flex items-center justify-center nar-text-muted text-sm"
+            :style="{ height: Math.max(height, 160) + 'px' }"
         >
-            No funnel data for this period.
+            {{ t('No funnel data for this period.') }}
         </div>
 
-        <!-- Funnel rows -->
-        <div v-else class="flex flex-col gap-1 py-2">
-            <template v-for="(step, index) in steps" :key="step.step_name">
-                <!-- Step row -->
-                <div class="flex items-center gap-5 px-1">
-                    <!-- Label -->
-                    <div class="w-36 shrink-0 pr-2 text-right text-xs font-medium text-gray-600 dark:text-gray-300 truncate" :title="labelStep(step.step_name)">
-                        {{ labelStep(step.step_name) }}
-                    </div>
+        <!--
+            Stylised funnel (SVG): tapered 3D segments, % of the first step + sessions inside each segment, step names on
+            the left with a leader line in the segment colour, step-to-step conversion on the right with the biggest drop
+            highlighted. Values are always written out, colour is never the only carrier of meaning.
+        -->
+        <svg
+            v-else
+            :viewBox="`0 0 ${VIEW_W} ${viewHeight}`"
+            class="w-full h-auto"
+            role="img"
+            :aria-label="ariaLabel"
+        >
+            <g v-for="(segment, index) in segments" :key="segment.step.step_name">
+                <title>{{ segment.label }}: {{ segment.count }} {{ t('sessions') }} ({{ segment.pctOfFirst }}% {{ t('of the first step') }})</title>
 
-                    <!-- Bar track -->
-                    <div class="relative flex-1 h-8 bg-gray-100 dark:bg-gray-800 rounded-md overflow-hidden">
-                        <!-- Filled bar -->
-                        <div
-                            class="absolute inset-y-0 left-0 rounded-md shadow-sm transition-all duration-500"
-                            :style="{
-                                width: barWidth(step) + '%',
-                                background: 'linear-gradient(90deg, #3b82f6 0%, #6366f1 100%)',
-                            }"
-                        />
-                        <!-- Count label on top of bar (pill — visible on both blue and gray) -->
-                        <span class="kpi-count-pill">
-                            {{ step.entered.toLocaleString() }}
-                        </span>
-                    </div>
+                <!-- Leader line + step label -->
+                <line
+                    :x1="LABEL_W - 6" :y1="segment.midY" :x2="segment.leftX + 6" :y2="segment.midY"
+                    :stroke="segment.color" stroke-width="1.5"
+                />
+                <text
+                    :x="LABEL_W - 14" :y="segment.midY" text-anchor="end" dominant-baseline="middle"
+                    class="fill-current text-gray-700 dark:text-gray-200" font-size="14" font-weight="500"
+                >{{ segment.label }}</text>
 
-                    <!-- Drop-off % on right -->
-                    <div class="w-16 shrink-0 text-right">
-                        <span
-                            v-if="step.drop_off_rate > 0"
-                            class="text-xs font-medium"
-                            :class="dropOffClass(step.drop_off_rate)"
-                        >
-                            -{{ formatPct(step.drop_off_rate) }}%
-                        </span>
-                        <span v-else class="text-xs text-gray-300 dark:text-gray-600">—</span>
-                    </div>
-                </div>
+                <!-- Segment body (front) and top rim (3D) -->
+                <path :d="segment.body" :fill="segment.color" />
+                <ellipse :cx="CENTER_X" :cy="segment.top" :rx="segment.topW / 2" :ry="RIM" :fill="segment.rim" />
 
-                <!-- Drop-off connector (between steps) -->
-                <div
-                    v-if="index < steps.length - 1"
-                    class="flex items-center gap-5 px-1 h-5"
-                >
-                    <div class="w-36 shrink-0" />
-                    <div class="flex-1 flex items-center gap-1 pl-1">
-                        <svg class="text-gray-300 dark:text-gray-600 shrink-0" width="12" height="12" viewBox="0 0 12 12" fill="none">
-                            <path d="M6 1v10M3 8l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <span class="text-xs text-gray-400 dark:text-gray-500">
-                            {{ conversionLabel(step, index) }}
-                        </span>
-                    </div>
-                    <div class="w-16 shrink-0" />
-                </div>
-            </template>
-        </div>
+                <!-- Values inside the segment -->
+                <text
+                    :x="CENTER_X" :y="segment.midY - 3" text-anchor="middle" dominant-baseline="middle"
+                    fill="#fff" font-size="20" font-weight="700"
+                >{{ segment.pctOfFirst }}%</text>
+                <text
+                    :x="CENTER_X" :y="segment.midY + 17" text-anchor="middle" dominant-baseline="middle"
+                    fill="#fff" fill-opacity="0.85" font-size="11.5"
+                >{{ segment.count }} {{ segment.step.entered === 1 ? t('session') : t('sessions') }}</text>
+
+                <!-- Conversion to the next step -->
+                <g v-if="segment.next">
+                    <text
+                        :x="RIGHT_X" :y="segment.bottom + GAP / 2" dominant-baseline="middle" font-size="12.5"
+                        :class="segment.next.isBiggestDrop ? 'fill-current text-red-500 dark:text-red-400' : 'fill-current text-gray-500 dark:text-gray-400'"
+                        :font-weight="segment.next.isBiggestDrop ? 600 : 400"
+                    >↓ {{ segment.next.rate }}% {{ t('continue') }}<tspan v-if="segment.next.isBiggestDrop"> · {{ t('biggest drop') }}</tspan></text>
+                </g>
+            </g>
+        </svg>
     </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { labelStep } from '../utils/labels'
+import { t } from '../utils/i18n'
 
 const props = defineProps({
     steps: {
@@ -84,67 +77,89 @@ const props = defineProps({
     },
 })
 
-const hasSteps = computed(() => props.steps.length > 0)
+const VIEW_W = 860
+const LABEL_W = 210
+const CENTER_X = 400
+const RIGHT_X = 610
+const TOP_W = 340
+const BOTTOM_W = 120
+const SEG_H = 58
+const GAP = 14
+const RIM = 9
+const COLORS = ['#F2873A', '#2F4F9E', '#2EC4C4', '#4B5563', '#8CC43F', '#8B5CF6', '#E8505B', '#0EA5E9']
 
-/** Width of the bar relative to the first step (100%). */
-function barWidth(step) {
-    const first = props.steps[0]?.entered ?? 0
-    if (first === 0) {
-        return 0
-    }
-    return Math.min(100, Math.round((step.entered / first) * 100))
+const hasData = computed(() => props.steps.length > 0)
+const first = computed(() => Number(props.steps[0]?.entered ?? 0))
+const viewHeight = computed(() => RIM + props.steps.length * (SEG_H + GAP) + RIM)
+
+/** Lighter tint of a hex colour, for the 3D rim. */
+function tint(hex, amount = 0.28) {
+    const n = parseInt(hex.slice(1), 16)
+    const mix = (c) => Math.round(c + (255 - c) * amount)
+
+    return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`
 }
 
-/** Conversion rate from previous step to current step. */
-function conversionLabel(step, index) {
-    const next = props.steps[index + 1]
-    if (!next || step.entered === 0) {
-        return ''
-    }
-    const rate = ((next.entered / step.entered) * 100).toFixed(1)
-    return `${rate}% continued → ${labelStep(next.step_name)}`
-}
+/** Index of the step whose transition to the next one keeps the smallest share (the biggest drop). */
+const biggestDropIndex = computed(() => {
+    let worst = -1
+    let worstRate = Infinity
+    props.steps.slice(0, -1).forEach((step, index) => {
+        const entered = Number(step.entered)
+        if (entered > 0) {
+            const rate = Number(props.steps[index + 1].entered) / entered
+            if (rate < worstRate) {
+                worstRate = rate
+                worst = index
+            }
+        }
+    })
 
-/** Color class based on drop-off severity. */
-function dropOffClass(rate) {
-    if (rate >= 50) {
-        return 'text-red-500 dark:text-red-400'
-    }
-    if (rate >= 25) {
-        return 'text-amber-500 dark:text-amber-400'
-    }
-    return 'text-gray-500 dark:text-gray-400'
-}
+    // Cu o singură tranziție, „cea mai mare pierdere” nu spune nimic în plus.
+    return worstRate < 1 && props.steps.length > 2 ? worst : -1
+})
 
-function formatPct(value) {
-    return typeof value === 'number' ? value.toFixed(1) : value
-}
+const segments = computed(() => {
+    const count = props.steps.length
+    const widthAt = (i) => TOP_W - ((TOP_W - BOTTOM_W) * i) / Math.max(count, 1)
+
+    return props.steps.map((step, index) => {
+        const top = RIM + index * (SEG_H + GAP)
+        const bottom = top + SEG_H
+        const topW = widthAt(index)
+        const bottomW = widthAt(index + 1)
+        const color = COLORS[index % COLORS.length]
+        const entered = Number(step.entered)
+        const nextStep = props.steps[index + 1]
+
+        return {
+            step,
+            label: labelStep(step.step_name),
+            count: entered.toLocaleString('ro-RO'),
+            pctOfFirst: first.value > 0 ? Math.round((entered / first.value) * 100) : 0,
+            top,
+            bottom,
+            midY: top + SEG_H / 2 + RIM / 2,
+            topW,
+            leftX: CENTER_X - (topW + bottomW) / 4,
+            color,
+            rim: tint(color),
+            body: [
+                `M ${CENTER_X - topW / 2} ${top}`,
+                `L ${CENTER_X - bottomW / 2} ${bottom}`,
+                `A ${bottomW / 2} ${RIM} 0 0 0 ${CENTER_X + bottomW / 2} ${bottom}`,
+                `L ${CENTER_X + topW / 2} ${top}`,
+                'Z',
+            ].join(' '),
+            next: nextStep
+                ? {
+                    rate: entered > 0 ? ((Number(nextStep.entered) / entered) * 100).toFixed(1).replace('.', ',') : '0',
+                    isBiggestDrop: index === biggestDropIndex.value,
+                }
+                : null,
+        }
+    })
+})
+
+const ariaLabel = computed(() => segments.value.map((s) => `${s.label}: ${s.count} (${s.pctOfFirst}%)`).join('; '))
 </script>
-
-<style scoped>
-.kpi-count-pill {
-    position: absolute;
-    top: 50%;
-    left: 12px;
-    transform: translateY(-50%);
-    z-index: 10;
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 10px;
-    border-radius: 9999px;
-    background: #ffffff;
-    color: #1f2937;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    white-space: nowrap;
-}
-
-:global(.dark .kpi-count-pill)  {
-    background: #1f2937;
-    color: #f3f4f6;
-    border-color: rgba(255, 255, 255, 0.1);
-}
-</style>

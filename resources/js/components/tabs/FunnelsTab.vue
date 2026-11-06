@@ -2,16 +2,17 @@ import axios from 'axios'
 <template>
     <div>
         <!-- Loading -->
-        <div v-if="loading" class="text-gray-500 py-8 text-center text-sm">Loading...</div>
+        <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
         <!-- Error -->
-        <div v-else-if="error" class="text-red-600 py-4 text-sm">
-            Failed to load: {{ error.message }}
+        <div v-else-if="error" class="nar-text-bad py-4 text-sm">
+            {{ t('Failed to load') }}: {{ error.message }}
         </div>
 
         <!-- Empty state -->
-        <div v-else-if="funnels.length === 0" class="text-gray-400 dark:text-gray-500 py-12 text-center text-sm italic">
-            No funnel data available for this period.
+        <KpiUnavailable v-else-if="data && data.available === false" />
+        <div v-else-if="funnels.length === 0" class="nar-text-muted py-12 text-center text-sm italic">
+            {{ t('No funnel data available for this period.') }}
         </div>
 
         <template v-else>
@@ -21,7 +22,7 @@ import axios from 'axios'
                     :key="funnel.funnel_name"
                     class="p-5"
                 >
-                    <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
+                    <h3 class="nar-funnel-title text-sm font-semibold mb-4">
                         {{ labelFunnel(funnel.funnel_name) }}
                     </h3>
                     <KpiFunnelChart :steps="funnel.steps ?? []" :height="funnelHeight(funnel)" />
@@ -32,8 +33,10 @@ import axios from 'axios'
 </template>
 
 <script setup>
+import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, watch, onMounted, computed } from 'vue'
 import KpiFunnelChart from '../KpiFunnelChart.vue'
+import { t } from '../../utils/i18n.js'
 import { labelFunnel } from '../../utils/labels'
 
 const props = defineProps({

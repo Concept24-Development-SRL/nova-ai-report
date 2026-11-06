@@ -1,3 +1,5 @@
+import { t } from './i18n.js'
+
 /**
  * Human-readable labels for KPI event names, funnel names, and funnel step names.
  * Falls back to a title-cased version of the slug when no explicit label exists.
@@ -24,6 +26,13 @@ const EVENT_LABELS = {
     view_item:           'Product Viewed',
     search_performed:    'Search Performed',
     search_result_click: 'Search Result Click',
+    no_results:          'Search Without Results',
+    // Content bands, account, post-purchase
+    band_view:           'Content Band Viewed',
+    band_click:          'Content Band Click',
+    user_signed_in:      'Signed In',
+    newsletter_signup:   'Newsletter Signup',
+    return_requested:    'Return Requested',
 
     // Sales / cart
     add_to_cart:         'Add to Cart',
@@ -57,6 +66,7 @@ const FUNNEL_LABELS = {
     product_to_purchase: 'Product → Purchase',
     search_to_cart:     'Search → Cart',
     checkout:           'Checkout',
+    assistant_to_cart:  'AI Assistant → Cart',
 }
 
 const STEP_LABELS = {
@@ -66,7 +76,9 @@ const STEP_LABELS = {
     address:  'Address',
     shipping: 'Shipping',
     payment:  'Payment',
-    review:   'Review',
+    review:   'Checkout review',
+    // AI assistant funnel: a click on a product recommended in the chat
+    assistant_click: 'AI Assistant Click',
 }
 
 const PAGE_TYPE_LABELS = {
@@ -90,17 +102,17 @@ function titleCase(slug) {
 }
 
 export function labelEvent(slug) {
-    return EVENT_LABELS[slug] ?? titleCase(slug)
+    return t(EVENT_LABELS[slug] ?? titleCase(slug))
 }
 
 export function labelFunnel(slug) {
-    return FUNNEL_LABELS[slug] ?? titleCase(slug)
+    return t(FUNNEL_LABELS[slug] ?? titleCase(slug))
 }
 
 export function labelStep(slug) {
-    return STEP_LABELS[slug] ?? titleCase(slug)
+    return t(STEP_LABELS[slug] ?? titleCase(slug))
 }
 
 export function labelPageType(slug) {
-    return PAGE_TYPE_LABELS[slug] ?? titleCase(slug)
+    return t(slug ? (PAGE_TYPE_LABELS[slug] ?? titleCase(slug)) : 'Unknown')
 }

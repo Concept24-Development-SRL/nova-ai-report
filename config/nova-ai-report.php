@@ -161,4 +161,11 @@ return [
     */
     'log_usage' => env('NOVA_AI_REPORT_LOG_USAGE', true),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Simulate a missing Kpi module (tests only)
+    |--------------------------------------------------------------------------
+    */
+    'kpi_force_unavailable' => false,
+
 ];

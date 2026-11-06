@@ -135,7 +135,7 @@ class BiAgentController extends Controller
                 'reasoning' => config('nova-ai-report.models.reasoning'),
             ],
             'default_tier'   => config('nova-ai-report.default_tier', 'primary'),
-            'has_kpi_tables' => Schema::connection(config('nova-ai-report.connection'))->hasTable('kpi_daily_sales'),
+            'has_kpi_tables' => \Concept24\NovaAiReport\Http\Support\KpiTables::available(),
         ]);
     }
 

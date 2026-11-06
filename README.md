@@ -116,16 +116,17 @@ Excludes: GA4, Google Ads, Meta/TikTok, Hotjar/Clarity — uses only internal da
 
 ### KPI Dashboards
 
-Tab-based dashboards powered by pre-aggregated `kpi_*` tables. Tabs are hidden automatically if `kpi_daily_sales` does not exist in the database.
+Tab-based dashboards over the `kpi_*` tables of the host app's Kpi module. When the module is off or its tables are missing, the KPI tabs show an explanatory empty state instead of failing (`EnsureKpiAvailable` middleware answers `{"available": false}`); the BI Agent keeps working on the shop tables. UI translated in Romanian and English (`resources/lang/{ro,en}.json`, loaded with `Nova::translations`).
 
-| Tab | Data source |
-|-----|-------------|
-| Overview | Cross-table KPI summary |
-| Sales | `kpi_daily_sales`, `site_orders` |
-| Traffic | `kpi_daily_traffic`, `kpi_sessions` |
-| UX | `kpi_daily_ux`, `kpi_webvitals` |
-| Products | `kpi_daily_products`, `site_products` |
-| Funnels | `kpi_daily_funnels`, `kpi_events` |
+| Tab | Data source | What it shows |
+|-----|-------------|---------------|
+| Overview | daily rollups + `kpi_events` | KPI cards vs. previous period, sales channels (AI assistant, AI-referred traffic) |
+| Sales | `kpi_daily_sales`, `site_orders` | revenue, orders, conversion %, cart abandonment % (from cart events) |
+| Traffic | `kpi_daily_traffic`, `kpi_sessions` | sessions, sources and mediums |
+| Behaviour (UX) | `kpi_daily_ux`, `kpi_events` | scroll reach per page type (50/75/100%), repeated (rage) clicks, content bands most viewed / seen but ignored, filters used, pagination depth |
+| Products | `kpi_daily_products`, `site_products` | views, add-to-cart, purchases per product |
+| Search | `kpi_events` | top terms with click-through rate, searches without results, daily trend |
+| Funnels | `kpi_daily_funnels` | stylised SVG funnel (share of first step, step conversion, biggest drop); funnels incl. checkout steps and AI Assistant → Cart |
 
 ### BI Agent Chat
 
@@ -183,6 +184,12 @@ src/
       ConversationController.php — conversation CRUD
       PromptController.php       — prompt CRUD
       ExportController.php       — HTML export
+      OverviewController.php / SalesController.php / TrafficController.php / UxController.php /
+      ProductsController.php / SearchController.php / FunnelsController.php — KPI tab APIs
+    Middleware/
+      EnsureKpiAvailable.php     — `{"available": false}` when the Kpi tables are missing
+    Support/
+      KpiTables.php              — Kpi module availability check
   Services/
     BiAgentOrchestrator.php      — tool-call loop
     ChatExportService.php        — HTML export generation
@@ -208,7 +215,12 @@ resources/js/
       BiAgentTab.vue              — chat UI, export orchestration
       PromptsTab.vue              — prompt management (split panel)
       UsageTab.vue
-      OverviewTab.vue / SalesTab.vue / TrafficTab.vue / UxTab.vue / ProductsTab.vue / FunnelsTab.vue
+      OverviewTab.vue / SalesTab.vue / TrafficTab.vue / UxTab.vue / ProductsTab.vue / SearchTab.vue / FunnelsTab.vue
+    KpiFunnelChart.vue            — SVG funnel
+    KpiUnavailable.vue            — empty state when the Kpi module is off
+    DataTable.vue                 — simple table for the behaviour / search blocks
+  utils/
+    i18n.js                       — t() over Nova translations
     bi-agent/
       ChatThread.vue              — message list
       BiAgentMessage.vue          — single message (text / chart / export checkbox)
@@ -228,6 +240,7 @@ All component styles in `resources/css/tool.css` using `--ai-*` CSS variables sc
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.6.0 | 2026-11-06 | KPI v2: tab nou „Căutare” (termeni de top cu rata de click, căutări fără rezultate); „UX” → „Comportament” (derulare pe tip de pagină, clickuri repetate, benzi de conținut văzute/ignorate, filtre, paginare); pâlnie SVG stilizată + pâlnia Asistent AI → Coș; canalele de vânzare în Prezentare și în BI Agent (asistentul AI, trafic din asistenți AI); conversie și abandon coș ca procente; ecran explicativ când modulul Kpi lipsește; interfață tradusă RO/EN; comparație cu perioada anterioară pe carduri |
 | 1.5.1 | 2026-10-19 | Compatibilitate Laravel 11, 12 și 13 (`laravel/framework ^11.0\|^12.0\|^13.0`); PHP minim 8.2 |
 | 1.5.0 | 2026-10-15 | Briefuri mari în etape: protocol de acoperire (tabel „Acoperire”), reasoning effort high + 64K pentru briefuri, continuare automată la `max_tokens`, o trecere de completare pentru punctele neverificate, sinteză la epuizarea pașilor, retry la erori de rețea, heartbeat SSE la 10 s, `max_run_seconds`; fix pierdere text lângă emoji (✅) și tokeni „0”; conexiune BI configurabilă; model implicit Opus latest |
 | 1.4.13 | 2026-10-13 | Kimi (latest) grupat sub furnizorul Moonshot, alături de Kimi K2 |

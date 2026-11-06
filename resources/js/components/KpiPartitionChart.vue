@@ -1,7 +1,7 @@
 <template>
     <div>
-        <div v-if="!hasData" class="flex items-center justify-center text-gray-400 dark:text-gray-500 text-sm" :style="{ height: height + 'px' }">
-            No partition data for this period.
+        <div v-if="!hasData" class="flex items-center justify-center nar-text-muted text-sm" :style="{ height: height + 'px' }">
+            {{ t('No partition data for this period.') }}
         </div>
         <div v-else :style="{ height: height + 'px' }">
             <component
@@ -17,6 +17,8 @@
 import { computed } from 'vue'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut, Pie } from 'vue-chartjs'
+import { t } from '../utils/i18n.js'
+import { decimal } from '../utils/format.js'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -86,7 +88,7 @@ const chartOptions = computed(() => ({
             display: props.showLegend,
             position: 'bottom',
             labels: {
-                color: 'rgb(107 114 128)',
+                color: 'rgb(156 163 175)',
                 boxWidth: 12,
                 padding: 14,
                 font: { size: 12 },
@@ -102,8 +104,8 @@ const chartOptions = computed(() => ({
             callbacks: {
                 label(ctx) {
                     const value = ctx.parsed
-                    const pct = total.value > 0 ? ((value / total.value) * 100).toFixed(1) : '0'
-                    return ` ${ctx.label}: ${value.toLocaleString()} (${pct}%)`
+                    const pct = total.value > 0 ? decimal((value / total.value) * 100, 1) : '0'
+                    return ` ${ctx.label}: ${decimal(value, 0, 2)} (${pct}%)`
                 },
             },
         },

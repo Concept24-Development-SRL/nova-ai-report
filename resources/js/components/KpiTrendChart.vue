@@ -1,15 +1,28 @@
 <template>
     <div>
-        <div v-if="!hasSeries" class="flex items-center justify-center text-gray-400 dark:text-gray-500 text-sm" :style="{ height: height + 'px' }">
-            No trend data for this period.
+        <div v-if="!hasSeries" class="flex items-center justify-center nar-text-muted text-sm" :style="{ height: height + 'px' }">
+            {{ t('No trend data for this period.') }}
         </div>
-        <div v-else :style="{ height: height + 'px' }">
-            <component
-                :is="chartComponent"
-                :data="chartData"
-                :options="chartOptions"
-            />
-        </div>
+        <template v-else>
+            <div :style="{ height: height + 'px' }">
+                <component
+                    :is="chartComponent"
+                    :data="chartData"
+                    :options="chartOptions"
+                />
+            </div>
+
+            <!-- Single day: bars with the values written out (no line/axes to read them from) -->
+            <ul v-if="isSinglePoint" class="flex flex-wrap gap-x-6 gap-y-1 mt-3 text-sm">
+                <li v-for="(metric, index) in metrics" :key="metric.key" class="flex items-center gap-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-sm" :style="{ background: colorOf(metric, index) }" />
+                    <span class="nar-text-muted">{{ t(metric.label) }}</span>
+                    <span class="font-semibold tabular-nums nar-text-strong">
+                        {{ formatValue(series[0][metric.key], metric.format ?? 'number') }}
+                    </span>
+                </li>
+            </ul>
+        </template>
     </div>
 </template>
 
@@ -27,6 +40,8 @@ import {
     Filler,
 } from 'chart.js'
 import { Line, Bar } from 'vue-chartjs'
+import { t } from '../utils/i18n.js'
+import { formatValue, decimal } from '../utils/format.js'
 
 ChartJS.register(
     CategoryScale,
@@ -74,7 +89,17 @@ const props = defineProps({
 
 const hasSeries = computed(() => props.series.length > 0 && props.metrics.length > 0)
 
-const chartComponent = computed(() => (props.type === 'bar' ? Bar : Line))
+const isSinglePoint = computed(() => hasSeries.value && props.series.length < 2)
+
+const effectiveType = computed(() => (isSinglePoint.value ? 'bar' : props.type))
+
+const chartComponent = computed(() => (effectiveType.value === 'bar' ? Bar : Line))
+
+const usesSecondAxis = computed(() => props.metrics.some((m) => m.yAxisID === 'y1'))
+
+function colorOf(metric, index) {
+    return metric.color ?? DEFAULT_PALETTE[index % DEFAULT_PALETTE.length]
+}
 
 const chartData = computed(() => {
     if (!hasSeries.value) {
@@ -84,20 +109,20 @@ const chartData = computed(() => {
     const labels = props.series.map((row) => row.date)
 
     const datasets = props.metrics.map((metric, index) => {
-        const color = metric.color ?? DEFAULT_PALETTE[index % DEFAULT_PALETTE.length]
-        const isArea = props.type === 'area'
+        const color = colorOf(metric, index)
+        const isArea = effectiveType.value === 'area'
 
         let backgroundColor
         if (isArea) {
             backgroundColor = hexToRgba(color, 0.15)
-        } else if (props.type === 'bar') {
+        } else if (effectiveType.value === 'bar') {
             backgroundColor = hexToRgba(color, 0.8)
         } else {
             backgroundColor = 'transparent'
         }
 
         return {
-            label: metric.label,
+            label: t(metric.label),
             data: props.series.map((row) => row[metric.key] ?? null),
             borderColor: color,
             backgroundColor,
@@ -107,6 +132,7 @@ const chartData = computed(() => {
             pointHoverRadius: 5,
             yAxisID: metric.yAxisID ?? 'y',
             borderWidth: 2,
+            ...(isSinglePoint.value ? { maxBarThickness: 64, borderRadius: 4 } : {}),
         }
     })
 
@@ -124,7 +150,7 @@ const chartOptions = computed(() => ({
         legend: {
             position: 'top',
             labels: {
-                color: 'rgb(107 114 128)',
+                color: 'rgb(156 163 175)',
                 boxWidth: 12,
                 padding: 16,
                 font: { size: 12 },
@@ -137,6 +163,13 @@ const chartOptions = computed(() => ({
             borderColor: 'rgba(75 85 99 / 0.4)',
             borderWidth: 1,
             padding: 10,
+            callbacks: {
+                label(ctx) {
+                    const metric = props.metrics[ctx.datasetIndex]
+
+                    return ` ${ctx.dataset.label}: ${formatValue(ctx.parsed.y, metric?.format ?? 'number')}`
+                },
+            },
         },
     },
     scales: {
@@ -161,10 +194,21 @@ const chartOptions = computed(() => ({
                 font: { size: 11 },
                 callback: (value) =>
                     typeof value === 'number' && value >= 1000
-                        ? value.toLocaleString()
+                        ? decimal(value, 0, 2)
                         : value,
             },
+            beginAtZero: true,
         },
+        ...(usesSecondAxis.value
+            ? {
+                y1: {
+                    position: 'right',
+                    beginAtZero: true,
+                    grid: { drawOnChartArea: false },
+                    ticks: { color: 'rgb(156 163 175)', font: { size: 11 } },
+                },
+            }
+            : {}),
     },
 }))
 </script>

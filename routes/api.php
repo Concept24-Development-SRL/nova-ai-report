@@ -8,8 +8,10 @@ use Concept24\NovaAiReport\Http\Controllers\OverviewController;
 use Concept24\NovaAiReport\Http\Controllers\ProductsController;
 use Concept24\NovaAiReport\Http\Controllers\PromptController;
 use Concept24\NovaAiReport\Http\Controllers\SalesController;
+use Concept24\NovaAiReport\Http\Controllers\SearchController;
 use Concept24\NovaAiReport\Http\Controllers\TrafficController;
 use Concept24\NovaAiReport\Http\Controllers\UxController;
+use Concept24\NovaAiReport\Http\Middleware\EnsureKpiAvailable;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -26,17 +28,21 @@ use Illuminate\Support\Facades\Route;
 |   compare_to     (Y-m-d)  — end of the comparison period (optional)
 */
 
-Route::get('/overview', [OverviewController::class, 'show']);
+Route::middleware(EnsureKpiAvailable::class)->group(function () {
+    Route::get('/overview', [OverviewController::class, 'show']);
 
-Route::get('/sales', [SalesController::class, 'show']);
+    Route::get('/sales', [SalesController::class, 'show']);
 
-Route::get('/traffic', [TrafficController::class, 'show']);
+    Route::get('/traffic', [TrafficController::class, 'show']);
 
-Route::get('/ux', [UxController::class, 'show']);
+    Route::get('/ux', [UxController::class, 'show']);
 
-Route::get('/products', [ProductsController::class, 'show']);
+    Route::get('/products', [ProductsController::class, 'show']);
 
-Route::get('/funnels', [FunnelsController::class, 'show']);
+    Route::get('/search', [SearchController::class, 'show']);
+
+    Route::get('/funnels', [FunnelsController::class, 'show']);
+});
 
 Route::prefix('bi-agent')->group(function () {
     Route::post('chat', [BiAgentController::class, 'chat'])

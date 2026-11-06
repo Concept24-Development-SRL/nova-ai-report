@@ -3,16 +3,16 @@
         <table class="w-full text-sm">
             <thead>
                 <tr class="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                    <th class="text-left px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
-                        Metric
+                    <th class="text-left px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                        {{ t('Metric') }}
                     </th>
-                    <th class="text-right px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
-                        Current
+                    <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                        {{ t('Current') }}
                     </th>
-                    <th class="text-right px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
-                        Previous
+                    <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                        {{ t('Previous') }}
                     </th>
-                    <th class="text-right px-4 py-2.5 font-semibold text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wide">
+                    <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
                         Δ%
                     </th>
                 </tr>
@@ -23,13 +23,13 @@
                     :key="index"
                     class="border-b border-gray-100 dark:border-gray-700/60 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors"
                 >
-                    <td class="px-4 py-2.5 text-gray-700 dark:text-gray-300 font-medium">
+                    <td class="px-4 py-2.5 nar-text-strong font-medium">
                         {{ row.label }}
                     </td>
-                    <td class="px-4 py-2.5 text-right tabular-nums text-gray-900 dark:text-gray-100 font-semibold">
+                    <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong font-semibold">
                         {{ formatValue(row.current, row.format, row.currency) }}
                     </td>
-                    <td class="px-4 py-2.5 text-right tabular-nums text-gray-500 dark:text-gray-400">
+                    <td class="px-4 py-2.5 text-right tabular-nums nar-text-muted">
                         {{ formatValue(row.previous, row.format, row.currency) }}
                     </td>
                     <td
@@ -41,8 +41,8 @@
                 </tr>
 
                 <tr v-if="!rows || rows.length === 0">
-                    <td colspan="4" class="px-4 py-6 text-center text-gray-400 dark:text-gray-500 text-sm italic">
-                        No data available
+                    <td colspan="4" class="px-4 py-6 text-center nar-text-muted text-sm italic">
+                        {{ t('No data available') }}
                     </td>
                 </tr>
             </tbody>
@@ -52,6 +52,7 @@
 
 <script setup>
 import { formatValue, formatDelta, deltaColorClass } from '../utils/format.js'
+import { t } from '../utils/i18n.js'
 
 defineProps({
     rows: {

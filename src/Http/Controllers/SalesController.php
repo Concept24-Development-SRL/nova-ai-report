@@ -37,6 +37,7 @@ class SalesController extends Controller
             'revenue', 'orders_count', 'aov', 'units_sold',
             'new_customers', 'returning_customers', 'cancelled_orders',
             'discount_total', 'conversion_rate', 'cart_abandonment_rate',
+            'abandoned_carts_count', 'abandoned_carts_value',
         ];
 
         $comparison = array_map(fn (string $metric) => [
@@ -76,6 +77,8 @@ class SalesController extends Controller
                 SUM(cancelled_orders)      AS cancelled_orders,
                 SUM(discount_total)        AS discount_total,
                 SUM(sessions_count)        AS sessions_count,
+                SUM(abandoned_carts_count) AS abandoned_carts_count,
+                SUM(abandoned_carts_value) AS abandoned_carts_value,
                 AVG(conversion_rate)       AS conversion_rate,
                 AVG(cart_abandonment_rate) AS cart_abandonment_rate
             ')
@@ -95,6 +98,8 @@ class SalesController extends Controller
             'cancelled_orders'      => (int) ($row->cancelled_orders ?? 0),
             'discount_total'        => round((float) ($row->discount_total ?? 0), 2),
             'sessions_count'        => (int) ($row->sessions_count ?? 0),
+            'abandoned_carts_count' => (int) ($row->abandoned_carts_count ?? 0),
+            'abandoned_carts_value' => round((float) ($row->abandoned_carts_value ?? 0), 2),
             'conversion_rate'       => round((float) ($row->conversion_rate ?? 0), 4),
             'cart_abandonment_rate' => round((float) ($row->cart_abandonment_rate ?? 0), 4),
         ];
@@ -107,6 +112,7 @@ class SalesController extends Controller
             'revenue', 'orders_count', 'aov', 'units_sold',
             'new_customers', 'returning_customers', 'cancelled_orders',
             'discount_total', 'conversion_rate', 'cart_abandonment_rate',
+            'abandoned_carts_count', 'abandoned_carts_value',
         ];
 
         $kpis = [];

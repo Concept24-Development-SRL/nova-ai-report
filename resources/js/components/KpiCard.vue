@@ -1,51 +1,46 @@
 <template>
-    <Card class="p-5 flex flex-col gap-2 min-w-0">
-        <!-- Top row: label + optional icon -->
+    <Card class="nar-kpi-card">
         <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide truncate">
-                {{ label }}
-            </span>
-            <span v-if="icon" class="text-gray-400 dark:text-gray-500 flex-shrink-0 text-base leading-none" aria-hidden="true">
+            <span class="nar-kpi-card__label truncate">{{ label }}</span>
+            <span v-if="icon" class="nar-text-muted flex-shrink-0 text-sm leading-none" aria-hidden="true">
                 <i :class="icon" />
             </span>
         </div>
 
-        <!-- Main value -->
-        <div class="text-2xl font-bold text-gray-900 dark:text-gray-100 leading-none tabular-nums truncate">
-            {{ formattedValue }}
-        </div>
+        <div class="nar-kpi-card__value tabular-nums truncate">{{ formattedValue }}</div>
 
-        <!-- Delta badge -->
         <div class="flex items-center gap-1.5 text-xs font-medium">
             <template v-if="computedDelta !== null">
-                <span
-                    class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full"
-                    :class="badgeClass"
-                >
-                    <!-- Arrow icon -->
+                <span class="nar-delta" :class="badgeClass">
                     <svg
                         v-if="computedDelta !== 0"
-                        width="10"
-                        height="10"
+                        width="9"
+                        height="9"
                         viewBox="0 0 10 10"
                         fill="currentColor"
                         :class="arrowClass"
                         class="flex-shrink-0"
+                        aria-hidden="true"
                     >
                         <path d="M5 1L9 7H1L5 1Z" />
                     </svg>
                     <span class="tabular-nums">{{ formattedDelta }}</span>
                 </span>
-                <span class="text-gray-400 dark:text-gray-500 text-xs">vs prev. period</span>
+                <span class="nar-text-muted">{{ t('vs prev. period') }}</span>
             </template>
-            <span v-else class="text-gray-300 dark:text-gray-600 text-xs">— no comparison</span>
+            <!-- Comparație pornită, dar perioada anterioară e 0: delta nu se poate calcula, valoarea anterioară se arată. -->
+            <span v-else-if="props.previous !== null && props.previous !== undefined" class="nar-text-muted">
+                {{ t('prev. period:') }} <span class="tabular-nums">{{ formatValue(props.previous, props.format, props.currency) }}</span>
+            </span>
+            <span v-else class="nar-text-muted">{{ t('no comparison') }}</span>
         </div>
     </Card>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { formatValue, formatDelta, deltaColorClass } from '../utils/format.js'
+import { formatValue, formatDelta } from '../utils/format.js'
+import { t } from '../utils/i18n.js'
 
 const props = defineProps({
     label: {
@@ -118,11 +113,9 @@ const isGood = computed(() => {
 })
 
 const badgeClass = computed(() => {
-    if (isGood.value === null) { return 'bg-gray-100 text-gray-400 dark:bg-gray-700 dark:text-gray-500' }
+    if (isGood.value === null) { return 'nar-delta--neutral' }
 
-    return isGood.value
-        ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-        : 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+    return isGood.value ? 'nar-delta--good' : 'nar-delta--bad'
 })
 
 /** Rotate arrow down for negative deltas */

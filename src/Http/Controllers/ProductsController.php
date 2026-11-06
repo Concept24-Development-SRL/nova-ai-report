@@ -18,21 +18,8 @@ class ProductsController extends Controller
         $fromDate = $from->toDateString();
         $toDate   = $to->toDateString();
 
-        $totals = KpiDailyProduct::query()
-            ->whereBetween('date', [$fromDate, $toDate])
-            ->selectRaw('
-                SUM(views)        AS total_views,
-                SUM(add_to_carts) AS total_add_to_carts,
-                SUM(purchases)    AS total_purchases,
-                SUM(revenue)      AS total_revenue
-            ')
-            ->first();
-
-        $totalViews     = (int) ($totals->total_views ?? 0);
-        $totalCarts     = (int) ($totals->total_add_to_carts ?? 0);
-        $totalPurchases = (int) ($totals->total_purchases ?? 0);
-        $totalRevenue   = round((float) ($totals->total_revenue ?? 0), 2);
-        $avgConversion  = $totalViews > 0 ? round($totalPurchases / $totalViews * 100, 4) : 0.0;
+        $current  = $this->totals($fromDate, $toDate);
+        $previous = $this->totals($compareFrom->toDateString(), $compareTo->toDateString());
 
         // Top 20 by views
         $topViewedRows  = $this->productRanking($fromDate, $toDate, 'SUM(views) DESC', 20);
@@ -121,18 +108,47 @@ class ProductsController extends Controller
         return response()->json([
             'period'  => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'compare' => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
-            'kpis'    => [
-                'total_views'          => $totalViews,
-                'total_add_to_carts'   => $totalCarts,
-                'total_purchases'      => $totalPurchases,
-                'total_revenue'        => $totalRevenue,
-                'avg_conversion_rate'  => $avgConversion,
-            ],
+            'kpis'    => collect([
+                'total_views'         => 'views',
+                'total_add_to_carts'  => 'carts',
+                'total_purchases'     => 'purchases',
+                'total_revenue'       => 'revenue',
+                'avg_conversion_rate' => 'conversion',
+            ])->map(fn (string $key) => [
+                'current'   => $current[$key],
+                'previous'  => $previous[$key],
+                'delta_pct' => DateRangeRequest::delta((float) $current[$key], (float) $previous[$key]),
+            ])->all(),
             'top_viewed'     => $topViewed,
             'top_revenue'    => $topRevenue,
             'top_wishlisted' => $topWishlisted,
             'low_performers' => $lowPerformers,
         ]);
+    }
+
+    /** @return array{views: int, carts: int, purchases: int, revenue: float, conversion: float} */
+    private function totals(string $from, string $to): array
+    {
+        $row = KpiDailyProduct::query()
+            ->whereBetween('date', [$from, $to])
+            ->selectRaw('
+                SUM(views)        AS total_views,
+                SUM(add_to_carts) AS total_add_to_carts,
+                SUM(purchases)    AS total_purchases,
+                SUM(revenue)      AS total_revenue
+            ')
+            ->first();
+
+        $views     = (int) ($row->total_views ?? 0);
+        $purchases = (int) ($row->total_purchases ?? 0);
+
+        return [
+            'views'      => $views,
+            'carts'      => (int) ($row->total_add_to_carts ?? 0),
+            'purchases'  => $purchases,
+            'revenue'    => round((float) ($row->total_revenue ?? 0), 2),
+            'conversion' => $views > 0 ? round($purchases / $views * 100, 4) : 0.0,
+        ];
     }
 
     private function productRanking(string $from, string $to, string $orderBy, int $limit): Collection
