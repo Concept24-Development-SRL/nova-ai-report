@@ -3,13 +3,19 @@
 namespace Concept24\NovaAiReport\Http\Controllers;
 
 use App\Modules\Kpi\Models\KpiDailyFunnel;
+use Carbon\Carbon;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
+use Concept24\NovaAiReport\Http\Support\KpiQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class FunnelsController extends Controller
 {
+    private const TOP_ERRORS = 15;
+
     public function show(Request $request): JsonResponse
     {
         ['from' => $from, 'to' => $to, 'compare_from' => $compareFrom, 'compare_to' => $compareTo] = DateRangeRequest::parse($request);
@@ -22,7 +28,53 @@ class FunnelsController extends Controller
             'compare'         => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
             'funnels'         => $funnels,
             'compare_funnels' => $compare,
+            'checkout_errors' => $this->checkoutErrors($from, $to),
         ]);
+    }
+
+    /**
+     * Unde se blochează clienții: motivele din `checkout_error` (etapă + câmp + motiv), cu numărul de încercări și de
+     * vizite afectate. Totul se calculează în SQL (interval pe `created_at`, indexul `event_name, created_at`, câmpurile
+     * desfăcute cu JSON_TABLE), fără să citim rândurile brute în PHP.
+     *
+     * @return array{attempts: int, visits: int, rows: array<int, array{stage: string, field: string|null, reason: string|null, attempts: int, visits: int}>}|null
+     */
+    private function checkoutErrors(Carbon $from, Carbon $to): ?array
+    {
+        if (! Schema::hasTable('kpi_events')) {
+            return null;
+        }
+
+        $bindings = [$from->copy()->startOfDay()->format('Y-m-d H:i:s.v'), $to->copy()->endOfDay()->format('Y-m-d H:i:s.v')];
+        $where    = "e.event_name = 'checkout_error' AND e.source = 'backend' AND e.created_at BETWEEN ? AND ?".KpiQuery::internalSql('e');
+        $visit    = "COALESCE(e.session_id, CONCAT('event-', e.id))";
+
+        $totals = DB::selectOne("SELECT COUNT(*) AS attempts, COUNT(DISTINCT {$visit}) AS visits FROM kpi_events e WHERE {$where}", $bindings);
+
+        $rows = DB::select("
+            SELECT stage, field, reason, COUNT(*) AS attempts, COUNT(DISTINCT visit) AS visits
+            FROM (
+                SELECT jt.stage, jt.field,
+                       COALESCE(JSON_UNQUOTE(JSON_EXTRACT(jt.rules, CONCAT('\$.\"', jt.field, '\"'))), jt.reason) AS reason,
+                       {$visit} AS visit
+                FROM kpi_events e,
+                     JSON_TABLE(e.params, '\$' COLUMNS (
+                         stage VARCHAR(30) PATH '\$.stage' DEFAULT '\"other\"' ON EMPTY,
+                         reason VARCHAR(120) PATH '\$.reason',
+                         rules JSON PATH '\$.rules',
+                         NESTED PATH '\$.fields[*]' COLUMNS (field VARCHAR(80) PATH '\$')
+                     )) AS jt
+                WHERE {$where}
+            ) x
+            GROUP BY stage, field, reason
+            ORDER BY attempts DESC, visits DESC
+            LIMIT ".self::TOP_ERRORS, $bindings);
+
+        return [
+            'attempts' => (int) $totals->attempts,
+            'visits'   => (int) $totals->visits,
+            'rows'     => array_map(fn (object $row): array => ['stage' => (string) $row->stage, 'field' => $row->field, 'reason' => $row->reason, 'attempts' => (int) $row->attempts, 'visits' => (int) $row->visits], $rows),
+        ];
     }
 
     /**

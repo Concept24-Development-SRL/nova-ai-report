@@ -48,6 +48,44 @@ import axios from 'axios'
                 />
             </div>
 
+            <!-- Rata de click în liste: „văzut” = cardul a fost cel puțin pe jumătate vizibil o secundă -->
+            <section v-if="listPerf && listPerf.available">
+                <SectionHeading
+                    :title="t('Click rate in lists')"
+                    :note="t('A product counts as seen when at least half of its card was on screen for one second, in a category, in search results or in a content band. Click rate = clicks on the product out of the times it was seen. Position = place in the list (1 = first).')"
+                />
+                <p v-if="isActive" class="nar-note nar-segment-note">{{ t('Segments apply only to this block; the rest of the tab shows all visitors.') }}</p>
+
+                <Card class="nar-panel">
+                    <div class="nar-tile-grid">
+                        <KpiCard tile :label="t('Products seen in lists')" :value="listKpi.impressions" :previous="listPrev.impressions" format="number" icon="fas fa-eye" />
+                        <KpiCard tile :label="t('Clicks from lists')" :value="listKpi.clicks" :previous="listPrev.clicks" format="number" icon="fas fa-hand-pointer" />
+                        <KpiCard tile :label="t('Click rate')" :value="listKpi.click_rate" :previous="listPrev.click_rate" format="percent" icon="fas fa-percent" />
+                    </div>
+                </Card>
+
+                <Card class="nar-panel">
+                    <SectionHeading level="group" :title="t('By type of list')" :note="t('Where the products were seen and where they were clicked.')" />
+                    <DataTable :columns="listTypeColumns" :rows="listPerf.by_list ?? []" :empty="t('No products seen in lists in this period.')">
+                        <template #cell-list="{ value }">{{ listLabel(value) }}</template>
+                    </DataTable>
+                </Card>
+
+                <Card class="nar-panel">
+                    <SectionHeading level="group" :title="t('Seen a lot, clicked little')" :note="t('Products seen at least 10 times in lists with a click rate under 2%: candidates for a better photo, title or price.')" />
+                    <DataTable :columns="listColumns" :rows="listPerf.ignored ?? []" :empty="t('No products seen in lists in this period.')">
+                        <template #cell-product_name="{ row }"><a :href="productUrl(row.product_id)" class="nar-product-link">{{ row.product_name ?? `#${row.product_id}` }}</a></template>
+                    </DataTable>
+                </Card>
+
+                <Card class="nar-panel">
+                    <SectionHeading level="group" :title="t('Most seen in lists')" />
+                    <DataTable :columns="listColumns" :rows="listPerf.products ?? []" :empty="t('No products seen in lists in this period.')">
+                        <template #cell-product_name="{ row }"><a :href="productUrl(row.product_id)" class="nar-product-link">{{ row.product_name ?? `#${row.product_id}` }}</a></template>
+                    </DataTable>
+                </Card>
+            </section>
+
             <!-- Product tables (tab switcher) -->
             <Card class="p-5">
                 <!-- Tab buttons -->
@@ -145,6 +183,9 @@ import axios from 'axios'
 import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import KpiCard from '../KpiCard.vue'
+import SectionHeading from '../SectionHeading.vue'
+import DataTable from '../DataTable.vue'
+import { isActive } from '../../utils/segment.js'
 import { t } from '../../utils/i18n.js'
 import { formatValue } from '../../utils/format.js'
 
@@ -183,6 +224,29 @@ const prev = computed(() => {
     const kpis = data.value?.kpis ?? {}
     return Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, (v !== null && typeof v === 'object') ? (v?.previous ?? 0) : v]))
 })
+
+const listPerf = computed(() => data.value?.list_performance ?? null)
+const unwrapList = (key) => Object.fromEntries(Object.entries(listPerf.value?.kpis ?? {}).map(([k, v]) => [k, v?.[key] ?? 0]))
+const listKpi = computed(() => unwrapList('current'))
+const listPrev = computed(() => (props.dateRange?.compareFrom ? unwrapList('previous') : {}))
+
+const listColumns = computed(() => [
+    { key: 'product_name', label: t('Product Name') },
+    { key: 'impressions', label: t('Times seen'), align: 'right', format: 'number' },
+    { key: 'clicks', label: t('Clicks'), align: 'right', format: 'number' },
+    { key: 'click_rate', label: t('Click rate'), align: 'right', format: 'percent' },
+    { key: 'avg_position', label: t('Avg. position'), align: 'right', format: 'number' },
+])
+const listTypeColumns = computed(() => [
+    { key: 'list', label: t('Type of list') },
+    { key: 'impressions', label: t('Products seen'), align: 'right', format: 'number' },
+    { key: 'clicks', label: t('Clicks'), align: 'right', format: 'number' },
+    { key: 'click_rate', label: t('Click rate'), align: 'right', format: 'percent' },
+])
+
+function listLabel(list) {
+    return { category: t('Category'), search: t('Search results'), band: t('Content bands') }[list] ?? list
+}
 
 const activeProductRows = computed(() => {
     return data.value?.[activeProductTab.value] ?? []

@@ -245,6 +245,49 @@ class UxController extends Controller
             'bands_ignored' => $ignored,
             'filters'       => $filters,
             'pagination'    => $pagination,
+            'menu'          => $this->menuNavigation($from, $to),
+        ];
+    }
+
+    /**
+     * „Navigarea din meniu”: clickurile pe linkurile meniului principal (`menu_click`, `params = {label, path, level, menu}`):
+     * linkurile cele mai folosite, ce parte din vizite folosește meniul și desktop față de mobil. Cu segmentul curent.
+     *
+     * @return array{clicks: int, visits_with_menu: int, visits: int, usage_rate: float, by_device: array<int, array<string, mixed>>, top_links: array<int, array<string, mixed>>}
+     */
+    private function menuNavigation(string $from, string $to): array
+    {
+        $clicks = fn () => KpiQuery::events(segment: true)->where('event_name', 'menu_click')->whereNotNull('params')->whereBetween('created_at', [$from, $to]);
+
+        $total = $clicks()->selectRaw('COUNT(*) AS clicks, COUNT(DISTINCT session_id) AS visits')->first();
+
+        $topLinks = $clicks()
+            ->selectRaw("params->>'$.label' AS label, params->>'$.path' AS path, MIN(params->>'$.level') AS level, COUNT(*) AS clicks, COUNT(DISTINCT session_id) AS visits")
+            ->groupByRaw("params->>'$.label', params->>'$.path'")
+            ->orderByRaw('COUNT(*) DESC')
+            ->limit(15)
+            ->get()
+            ->map(fn ($r) => ['label' => $r->label, 'path' => $r->path, 'level' => $r->level !== null ? (int) $r->level : null, 'clicks' => (int) $r->clicks, 'visits' => (int) $r->visits])
+            ->all();
+
+        $byDevice = $clicks()
+            ->selectRaw("COALESCE(params->>'$.menu', 'desktop') AS menu, COUNT(*) AS clicks, COUNT(DISTINCT session_id) AS visits")
+            ->groupByRaw("COALESCE(params->>'$.menu', 'desktop')")
+            ->orderByRaw('COUNT(*) DESC')
+            ->get()
+            ->map(fn ($r) => ['menu' => $r->menu, 'clicks' => (int) $r->clicks, 'visits' => (int) $r->visits])
+            ->all();
+
+        $visits     = $this->sessionsIn(substr($from, 0, 10), substr($to, 0, 10));
+        $withMenu   = (int) ($total->visits ?? 0);
+
+        return [
+            'clicks'           => (int) ($total->clicks ?? 0),
+            'visits_with_menu' => $withMenu,
+            'visits'           => $visits,
+            'usage_rate'       => $visits > 0 ? round(min($withMenu, $visits) / $visits * 100, 2) : 0.0,
+            'by_device'        => $byDevice,
+            'top_links'        => $topLinks,
         ];
     }
 

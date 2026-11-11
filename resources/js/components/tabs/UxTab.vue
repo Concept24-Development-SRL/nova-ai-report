@@ -128,6 +128,30 @@ import axios from 'axios'
                         <DataTable :columns="paginationColumns" :rows="behavior.pagination" :empty="t('No pagination in this period.')" />
                     </Card>
                 </div>
+
+                <section v-if="behavior.menu">
+                    <SectionHeading
+                        :title="t('Navigation from the menu')"
+                        :note="t('Clicks on the links of the main menu (desktop bar, mega menu and mobile menu). Visits that used the menu = visits with at least one click on a menu link, out of all visits.')"
+                    />
+                    <Card class="nar-panel">
+                        <div class="nar-tile-grid">
+                            <KpiCard tile :label="t('Menu clicks')" :value="behavior.menu.clicks" format="number" icon="fas fa-bars" />
+                            <KpiCard tile :label="t('Visits that used the menu')" :value="behavior.menu.visits_with_menu" format="number" icon="fas fa-users" />
+                            <KpiCard tile :label="t('Share of visits using the menu')" :value="behavior.menu.usage_rate" format="percent" icon="fas fa-percent" />
+                        </div>
+                    </Card>
+                    <Card class="nar-panel">
+                        <SectionHeading level="group" :title="t('Most used menu links')" />
+                        <DataTable :columns="menuColumns" :rows="behavior.menu.top_links" :empty="t('No menu clicks in this period.')" />
+                    </Card>
+                    <Card class="nar-panel">
+                        <SectionHeading level="group" :title="t('Desktop and mobile menu')" />
+                        <DataTable :columns="menuDeviceColumns" :rows="behavior.menu.by_device" :empty="t('No menu clicks in this period.')">
+                            <template #cell-menu="{ value }">{{ value === 'mobile' ? t('Mobile menu') : t('Desktop menu') }}</template>
+                        </DataTable>
+                    </Card>
+                </section>
             </template>
         </template>
     </div>
@@ -137,6 +161,7 @@ import axios from 'axios'
 import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import KpiCard from '../KpiCard.vue'
+import SectionHeading from '../SectionHeading.vue'
 import { t } from '../../utils/i18n.js'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
@@ -200,6 +225,19 @@ const filterColumns = computed(() => [
 const paginationColumns = computed(() => [
     { key: 'page', label: t('Page reached'), format: 'number' },
     { key: 'sessions', label: t('Sessions'), align: 'right', format: 'number' },
+])
+
+const menuColumns = computed(() => [
+    { key: 'label', label: t('Menu link') },
+    { key: 'path', label: t('Link address') },
+    { key: 'level', label: t('Menu level'), align: 'right', format: 'number' },
+    { key: 'clicks', label: t('Clicks'), align: 'right', format: 'number' },
+    { key: 'visits', label: t('Visits'), align: 'right', format: 'number' },
+])
+const menuDeviceColumns = computed(() => [
+    { key: 'menu', label: t('Menu type') },
+    { key: 'clicks', label: t('Clicks'), align: 'right', format: 'number' },
+    { key: 'visits', label: t('Visits'), align: 'right', format: 'number' },
 ])
 
 function bandUrl(id) {

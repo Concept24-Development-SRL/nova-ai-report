@@ -51,11 +51,28 @@ class KpiQuerySanitizer
         '/\bmysql\./i',
         '/\bperformance_schema\b/i',
         '/\bsys\./i',
+        '/\bload\s+data\b/i',
+        '/\bload\s+xml\b/i',
+        '/\bsleep\s*\(/i',
+        '/\bbenchmark\s*\(/i',
     ];
 
     public function validate(string $sql): void
     {
-        $stripped  = $this->stripStringLiterals($sql);
+        $stripped = $this->stripStringLiterals($sql);
+
+        // MySQL executes the body of `/*! ... */` comments: anything could hide there.
+        if (str_contains($stripped, '/*!')) {
+            throw new KpiQueryRejectedException('Executable comments (/*! ... */) are not allowed', $sql);
+        }
+
+        $stripped = $this->stripComments($stripped);
+
+        // One statement only: a `;` is allowed only at the very end (SELECT 1; SET …, SELECT 1; DO SLEEP(10)).
+        if (str_contains(rtrim($stripped, " ;\t\n\r"), ';')) {
+            throw new KpiQueryRejectedException('Only one statement is allowed', $sql);
+        }
+
         $trimmed   = ltrim($stripped);
         $firstWord = strtoupper(strtok($trimmed, " \t\n("));
 
@@ -91,6 +108,11 @@ class KpiQuerySanitizer
         }
 
         return rtrim($sql, " ;\t\n")." LIMIT {$maxRows}";
+    }
+
+    private function stripComments(string $sql): string
+    {
+        return preg_replace(['~/\*.*?\*/~s', '~(--\s|#)[^\n]*~'], ' ', $sql) ?? '';
     }
 
     private function stripStringLiterals(string $sql): string

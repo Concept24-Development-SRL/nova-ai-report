@@ -25,10 +25,11 @@ class SearchController extends Controller
 
         if (! $payload['available']) {
             return response()->json($payload + [
-                'kpis'         => $this->kpis($this->emptyStats(), $this->emptyStats()),
-                'top_terms'    => [],
-                'zero_results' => [],
-                'series'       => [],
+                'kpis'           => $this->kpis($this->emptyStats(), $this->emptyStats()),
+                'top_terms'      => [],
+                'zero_results'   => [],
+                'series'         => [],
+                'reformulations' => $this->emptyReformulations(),
             ]);
         }
 
@@ -36,11 +37,105 @@ class SearchController extends Controller
         $previous = $this->stats($compareFrom, $compareTo);
 
         return response()->json($payload + [
-            'kpis'         => $this->kpis($current, $previous),
-            'top_terms'    => $this->topTerms($from, $to),
-            'zero_results' => $this->zeroResults($from, $to),
-            'series'       => $this->series($from, $to),
+            'kpis'           => $this->kpis($current, $previous),
+            'top_terms'      => $this->topTerms($from, $to),
+            'zero_results'   => $this->zeroResults($from, $to),
+            'series'         => $this->series($from, $to),
+            'reformulations' => $this->reformulations($from, $to, $compareFrom, $compareTo),
         ]);
+    }
+
+    /** O căutare urmată de alta în cel mult atâtea secunde (în aceeași vizită) e o reformulare. */
+    private const REFORMULATION_SECONDS = 300;
+
+    /** @return array<string, mixed> */
+    private function emptyReformulations(): array
+    {
+        return ['visits_with_search' => 0, 'visits_reformulated' => 0, 'rate' => 0.0, 'previous_rate' => 0.0, 'delta_pct' => null, 'reformulations' => 0, 'clicked' => 0, 'clicked_rate' => 0.0, 'top_pairs' => []];
+    }
+
+    /**
+     * „Căutări reformulate”, calculat din `search_performed` (fără eveniment nou): în aceeași vizită, o căutare urmată în cel mult
+     * 5 minute de alt termen. Extinderea aceluiași cuvânt (a continua să scrii: „pan” → „pantal”) nu se numără. Un clic pe un
+     * rezultat după căutarea nouă (până la următoarea căutare, sau 30 de minute) înseamnă că reformularea a dus la un rezultat.
+     *
+     * @return array<string, mixed>
+     */
+    private function reformulations(Carbon $from, Carbon $to, Carbon $compareFrom, Carbon $compareTo): array
+    {
+        $current  = $this->reformulationStats($from, $to, true);
+        $previous = $this->reformulationStats($compareFrom, $compareTo, false);
+
+        return $current + [
+            'previous_rate' => $previous['rate'],
+            'delta_pct'     => DateRangeRequest::delta($current['rate'], $previous['rate']),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function reformulationStats(Carbon $from, Carbon $to, bool $withPairs): array
+    {
+        $range = [$from->toDateTimeString(), $to->toDateTimeString()];
+
+        $searches = KpiQuery::events(segment: true)
+            ->where('event_name', 'search_performed')
+            ->whereBetween('created_at', $range)
+            ->whereNotNull('session_id')
+            ->whereNotNull('string_value')
+            ->where('string_value', '!=', '')
+            ->selectRaw('id, session_id, created_at, LOWER(TRIM(string_value)) AS term');
+
+        $windowed = DB::query()->fromSub($searches, 'q')->selectRaw(
+            'session_id, term, created_at,
+             LEAD(term) OVER (PARTITION BY session_id ORDER BY created_at, id) AS next_term,
+             LEAD(created_at) OVER (PARTITION BY session_id ORDER BY created_at, id) AS next_at,
+             LEAD(created_at, 2) OVER (PARTITION BY session_id ORDER BY created_at, id) AS next2_at'
+        );
+
+        $pairs = DB::query()->fromSub($windowed, 'p')
+            ->whereNotNull('next_term')
+            ->whereColumn('next_term', '!=', 'term')
+            ->whereRaw('TIMESTAMPDIFF(SECOND, created_at, next_at) <= ?', [self::REFORMULATION_SECONDS])
+            ->whereRaw('LEFT(next_term, CHAR_LENGTH(term)) <> term')
+            ->whereRaw('LEFT(term, CHAR_LENGTH(next_term)) <> next_term')
+            ->selectRaw(
+                "session_id, term, next_term,
+                 EXISTS (SELECT 1 FROM kpi_events c WHERE c.session_id = p.session_id AND c.event_name = 'search_result_click'
+                         AND c.created_at BETWEEN p.next_at AND COALESCE(p.next2_at, DATE_ADD(p.next_at, INTERVAL 30 MINUTE))) AS clicked"
+            );
+
+        $totals = DB::query()->fromSub($pairs, 'r')->selectRaw('COUNT(*) AS reformulations, COUNT(DISTINCT session_id) AS visits, COALESCE(SUM(clicked), 0) AS clicked')->first();
+
+        $visitsWithSearch = (int) KpiQuery::events(segment: true)
+            ->where('event_name', 'search_performed')
+            ->whereBetween('created_at', $range)
+            ->distinct()
+            ->count('session_id');
+
+        $reformulations = (int) ($totals->reformulations ?? 0);
+        $reformulated   = (int) ($totals->visits ?? 0);
+        $clicked        = (int) ($totals->clicked ?? 0);
+
+        $top = $withPairs && $reformulations > 0
+            ? DB::query()->fromSub($pairs, 'r')
+                ->selectRaw('term, next_term, COUNT(*) AS cnt, SUM(clicked) AS clicked')
+                ->groupBy('term', 'next_term')
+                ->orderByRaw('COUNT(*) DESC')
+                ->limit(10)
+                ->get()
+                ->map(fn ($row) => ['term' => $row->term, 'next_term' => $row->next_term, 'count' => (int) $row->cnt, 'clicked' => (int) $row->clicked])
+                ->all()
+            : [];
+
+        return [
+            'visits_with_search'  => $visitsWithSearch,
+            'visits_reformulated' => $reformulated,
+            'rate'                => $visitsWithSearch > 0 ? round($reformulated / $visitsWithSearch * 100, 2) : 0.0,
+            'reformulations'      => $reformulations,
+            'clicked'             => $clicked,
+            'clicked_rate'        => $reformulations > 0 ? round($clicked / $reformulations * 100, 2) : 0.0,
+            'top_pairs'           => $top,
+        ];
     }
 
     /** @return array{searches: int, sessions: int, no_results: int, no_results_rate: float, clicked_sessions: int, click_rate: float} */

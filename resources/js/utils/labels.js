@@ -6,11 +6,8 @@ import { t } from './i18n.js'
  */
 
 const EVENT_LABELS = {
-    menu_close: 'Menu Close',
-    search_refined: 'Search Refined',
     view_item_list: 'Item List Viewed',
     cart_abandoned: 'Cart Abandoned',
-    promo_applied: 'Promo Applied',
     stock_alert_signup: 'Stock Alert Signup',
     price_alert_signup: 'Price Alert Signup',
     review_submitted: 'Review Submitted',
@@ -20,14 +17,10 @@ const EVENT_LABELS = {
     scroll_depth:        'Scroll Depth',
     page_engagement:     'Page engagement time',
     rage_click:          'Rage Click',
-    menu_open:           'Menu Open',
     menu_click:          'Menu Click',
     filter_used:         'Filter Used',
     pagination_click:    'Pagination Click',
-    homepage_section_click: 'Homepage Section Click',
     homepage_viewed:     'Homepage Viewed',
-    view_cta:            'CTA Viewed',
-    variant_select:      'Variant Selected',
     image_zoom:          'Image Zoom',
     tab_click:           'Tab Click',
 
@@ -64,7 +57,6 @@ const EVENT_LABELS = {
     checkout_error:      'Checkout Error',
     voucher_applied:     'Voucher Applied',
     voucher_failed:      'Voucher Failed',
-    form_submit:         'Form Submit',
     purchase:            'Purchase',
 
     // Account

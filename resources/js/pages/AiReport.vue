@@ -131,7 +131,22 @@ const tabComponents = {
 
 const currentTabComponent = computed(() => tabComponents[activeTab.value])
 /** Perioada + cheia segmentului: tab-urile o urmăresc și reîncarcă datele când se schimbă segmentul. */
-const effectiveRange = computed(() => ({ ...dateRange.value, segment: segmentKey.value }))
+let lastEffectiveRange = null
+/*
+ * Același conținut = aceeași referință: selectorul de perioadă emite valoarea inițială la montare, iar un obiect nou
+ * cu aceleași date ar face tab-urile (onMounted + watch) să ceară de două ori același lucru.
+ */
+const effectiveRange = computed(() => {
+    const next = { ...dateRange.value, segment: segmentKey.value }
+
+    if (lastEffectiveRange !== null && JSON.stringify(lastEffectiveRange) === JSON.stringify(next)) {
+        return lastEffectiveRange
+    }
+
+    lastEffectiveRange = next
+
+    return next
+})
 // Bara apare doar pe tab-urile unde segmentele chiar filtrează datele (owner: fără bară dezactivată pe rest).
 const showSegments = computed(() => scope.value !== 'none')
 watch(activeTab, (key) => { segment.tab = key }, { immediate: true })

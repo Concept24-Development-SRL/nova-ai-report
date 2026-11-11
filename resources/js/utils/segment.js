@@ -10,7 +10,7 @@ const STORAGE_KEY = 'nar-segment'
 
 /**
  * Tab-urile cu bara activă (`full`) aplică segmentul la tot ce afișează; ce nu se poate segmenta (costurile campaniilor,
- * clienții din comenzi) spune asta chiar lângă bloc. Tab-urile pe rollup-uri fără aceste dimensiuni: `none`.
+ * clienții din comenzi, rollup-urile din „Produse”, în afară de rata de click în liste) spune asta chiar lângă bloc. Tab-urile pe rollup-uri fără aceste dimensiuni: `none`.
  */
 export const SEGMENT_SCOPE = {
     realtime: 'full',
@@ -23,7 +23,7 @@ export const SEGMENT_SCOPE = {
     overview: 'none',
     sales: 'none',
     traffic: 'none',
-    products: 'none',
+    products: 'full',
     funnels: 'none',
     'bi-agent': 'none',
 }

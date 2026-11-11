@@ -43,6 +43,27 @@
                     <template #cell-last_at="{ value }">{{ shortDate(value) }}</template>
                 </DataTable>
             </Card>
+
+            <section v-if="reform">
+                <SectionHeading
+                    :title="t('Reworded searches')"
+                    :note="t('A search followed within 5 minutes, in the same visit, by a different term: the visitor did not find what they wanted at first. Continuing to type the same word does not count. A click on a result after the new search means the rewording worked.')"
+                />
+                <Card class="nar-panel">
+                    <div class="nar-tile-grid">
+                        <KpiCard tile :label="t('Visits with search')" :value="reform.visits_with_search" format="number" icon="fas fa-search" />
+                        <KpiCard tile :label="t('Visits that reworded')" :value="reform.visits_reformulated" format="number" icon="fas fa-pen" />
+                        <KpiCard tile :label="t('Rewording rate')" :value="reform.rate" :previous="props.dateRange?.compareFrom ? reform.previous_rate : undefined" :inverse="true" format="percent" icon="fas fa-percent" />
+                        <KpiCard tile :label="t('Rewordings that led to a click')" :value="reform.clicked_rate" format="percent" icon="fas fa-hand-pointer" />
+                    </div>
+                </Card>
+                <Card class="nar-panel">
+                    <SectionHeading level="group" :title="t('Most frequent rewordings')" :note="t('First term, then the term searched next.')" />
+                    <DataTable :columns="reformColumns" :rows="reform.top_pairs" :empty="t('No reworded searches in this period.')">
+                        <template #cell-pair="{ row }">{{ row.term }} → {{ row.next_term }}</template>
+                    </DataTable>
+                </Card>
+            </section>
         </template>
     </div>
 </template>
@@ -52,6 +73,7 @@ import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import axios from 'axios'
 import KpiCard from '../KpiCard.vue'
+import SectionHeading from '../SectionHeading.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import DataTable from '../DataTable.vue'
 import { t } from '../../utils/i18n.js'
@@ -76,6 +98,13 @@ const topColumns = computed(() => [
     { key: 'clicks', label: t('Result clicks (same session)'), align: 'right', format: 'number' },
     { key: 'click_rate', label: t('Click rate'), align: 'right', format: 'percent' },
     { key: 'avg_results', label: t('Avg. results'), align: 'right', format: 'number' },
+])
+
+const reform = computed(() => data.value?.reformulations ?? null)
+const reformColumns = computed(() => [
+    { key: 'pair', label: t('Term → next term') },
+    { key: 'count', label: t('Times'), align: 'right', format: 'number' },
+    { key: 'clicked', label: t('Led to a click'), align: 'right', format: 'number' },
 ])
 
 const zeroColumns = computed(() => [

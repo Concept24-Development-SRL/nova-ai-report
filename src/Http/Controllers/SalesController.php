@@ -5,10 +5,13 @@ namespace Concept24\NovaAiReport\Http\Controllers;
 use App\Modules\Kpi\Models\KpiDailySales;
 use App\Modules\Kpi\Models\KpiMonthlyRollup;
 use App\Modules\Kpi\Models\KpiWeeklyRollup;
+use Carbon\Carbon;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SalesController extends Controller
 {
@@ -48,11 +51,12 @@ class SalesController extends Controller
         ], $comparisonMetrics);
 
         $response = [
-            'period'     => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
-            'compare'    => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
-            'kpis'       => $this->buildKpis($current, $previous),
-            'series'     => $series,
-            'comparison' => $comparison,
+            'period'          => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
+            'compare'         => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
+            'kpis'            => $this->buildKpis($current, $previous),
+            'series'          => $series,
+            'comparison'      => $comparison,
+            'abandoned_carts' => $this->abandonedCarts($from, $to, $compareFrom, $compareTo),
         ];
 
         $granularity = $request->input('granularity');
@@ -61,6 +65,59 @@ class SalesController extends Controller
         }
 
         return response()->json($response);
+    }
+
+    /**
+     * Coșurile abandonate în perioadă (din `kpi_abandoned_carts`) și ce s-a recuperat din ele; `null` când tabelul lipsește.
+     * Recuperat = coșul abandonat în perioadă la care clientul a plasat apoi o comandă (în 30 de zile). Rata de
+     * recuperare se calculează și separat pentru coșurile cu și fără mail de reamintire, doar pe coșurile clienților cu cont
+     * (vizitatorii nu pot primi mail).
+     *
+     * @return array{current: array<string, mixed>, previous: array<string, mixed>}|null
+     */
+    private function abandonedCarts(Carbon $from, Carbon $to, Carbon $compareFrom, Carbon $compareTo): ?array
+    {
+        if (! Schema::hasTable('kpi_abandoned_carts')) {
+            return null;
+        }
+
+        return [
+            'current'  => $this->abandonedCartsBetween($from, $to),
+            'previous' => $this->abandonedCartsBetween($compareFrom, $compareTo),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function abandonedCartsBetween(Carbon $from, Carbon $to): array
+    {
+        $row = DB::table('kpi_abandoned_carts')
+            ->whereBetween('abandoned_at', [$from->copy()->startOfDay()->toDateTimeString(), $to->copy()->endOfDay()->toDateTimeString()])
+            ->selectRaw('
+                COUNT(*) AS abandoned,
+                COALESCE(SUM(cart_value), 0) AS abandoned_value,
+                COALESCE(SUM(recovered_at IS NOT NULL), 0) AS recovered,
+                COALESCE(SUM(CASE WHEN recovered_at IS NOT NULL THEN cart_value ELSE 0 END), 0) AS recovered_value,
+                COALESCE(SUM(reminder_sent_at IS NOT NULL), 0) AS with_reminder,
+                COALESCE(SUM(reminder_sent_at IS NOT NULL AND recovered_at IS NOT NULL), 0) AS with_reminder_recovered,
+                COALESCE(SUM(user_id IS NOT NULL AND reminder_sent_at IS NULL), 0) AS without_reminder,
+                COALESCE(SUM(user_id IS NOT NULL AND reminder_sent_at IS NULL AND recovered_at IS NOT NULL), 0) AS without_reminder_recovered
+            ')
+            ->first();
+
+        $abandoned    = (int) $row->abandoned;
+        $withReminder = (int) $row->with_reminder;
+        $without      = (int) $row->without_reminder;
+        $rate         = fn (int $part, int $whole): ?float => $whole > 0 ? round($part / $whole * 100, 2) : null;
+
+        return [
+            'abandoned'        => $abandoned,
+            'abandoned_value'  => round((float) $row->abandoned_value, 2),
+            'recovered'        => (int) $row->recovered,
+            'recovered_value'  => round((float) $row->recovered_value, 2),
+            'recovery_rate'    => $rate((int) $row->recovered, $abandoned),
+            'with_reminder'    => ['abandoned' => $withReminder, 'recovered' => (int) $row->with_reminder_recovered, 'recovery_rate' => $rate((int) $row->with_reminder_recovered, $withReminder)],
+            'without_reminder' => ['abandoned' => $without, 'recovered' => (int) $row->without_reminder_recovered, 'recovery_rate' => $rate((int) $row->without_reminder_recovered, $without)],
+        ];
     }
 
     /** @return array<string, float|int> */
