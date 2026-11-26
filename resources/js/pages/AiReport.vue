@@ -2,7 +2,7 @@
     <div class="nova-ai-report-wrap">
         <!-- Top header bar (AI Studio style) -->
         <div class="nar-header">
-            <div class="nar-header__title">AI REPORT</div>
+            <div class="nar-header__title">{{ __('AI Report') }}</div>
             <div class="nar-header__right">
                 <template v-if="credits !== null">
                     <span class="nar-header__badge" :class="creditsClass">
