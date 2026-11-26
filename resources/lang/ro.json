@@ -509,10 +509,10 @@
     "Led to a click": "A dus la click",
     "Products seen at least 10 times in lists with a click rate under 2%: candidates for a better photo, title or price.": "Produse văzute de cel puțin 10 ori în liste, cu rata de click sub 2%: candidate pentru o poză, un titlu sau un preț mai bun.",
     "All categories": "Toate categoriile",
-    "My prompts": "Ale mele",
     "No category": "Fără categorie",
-    "Personal": "Personal",
     "e.g. Sales, Customers, Stock": "ex. Vânzări, Clienți, Stocuri",
-    "Only for me (personal prompt)": "Doar pentru mine (prompt personal)",
-    "Shared with the team": "Comun echipei"
+    "Shared with the team": "Partajat cu echipa",
+    "Private": "Private",
+    "Visibility": "Vizibilitate",
+    "Private (only me)": "Privat (doar eu)"
 }

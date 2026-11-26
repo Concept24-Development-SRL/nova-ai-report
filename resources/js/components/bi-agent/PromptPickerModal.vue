@@ -29,7 +29,7 @@
                         @click="pick(p)"
                     >
                         <div class="nar-picker-item-title">{{ p.title }}</div>
-                        <div v-if="p.category || p.personal" class="nar-picker-item-meta">{{ p.category }}<template v-if="p.category && p.personal"> · </template>{{ p.personal ? __('Personal') : '' }}</div>
+                        <div v-if="p.category || p.personal" class="nar-picker-item-meta">{{ p.category }}<template v-if="p.category && p.personal"> · </template>{{ p.personal ? __('Private') : '' }}</div>
                         <div class="nar-picker-item-preview">{{ p.content.substring(0, 100) }}{{ p.content.length > 100 ? '…' : '' }}</div>
                     </button>
                 </template>

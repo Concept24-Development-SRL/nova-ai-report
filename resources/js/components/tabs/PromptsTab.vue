@@ -5,7 +5,7 @@
             <input v-model="search" class="narp-search" :placeholder="__('Search prompts…')" />
             <select v-model="filter" class="narp-filter" :aria-label="__('Category')">
                 <option value="">{{ __('All categories') }}</option>
-                <option value="@mine">{{ __('My prompts') }}</option>
+                <option value="@mine">{{ __('Private') }}</option>
                 <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
                 <option value="@none">{{ __('No category') }}</option>
             </select>
@@ -35,7 +35,7 @@
                         >
                             <div class="narp-item-title">
                                 {{ p.title }}
-                                <span v-if="p.personal" class="narp-badge">{{ __('Personal') }}</span>
+                                <span v-if="p.personal" class="narp-badge">{{ __('Private') }}</span>
                             </div>
                             <div class="narp-item-preview">{{ p.content.substring(0, 90) }}{{ p.content.length > 90 ? '…' : '' }}</div>
                         </div>
@@ -60,10 +60,19 @@
                                 <option v-for="c in categories" :key="c" :value="c" />
                             </datalist>
                         </div>
-                        <label class="narp-check">
-                            <input v-model="form.personal" type="checkbox" />
-                            <span>{{ __('Only for me (personal prompt)') }}</span>
-                        </label>
+                        <div class="narp-field">
+                            <span class="narp-label">{{ __('Visibility') }}</span>
+                            <div class="narp-visibility" role="radiogroup" :aria-label="__('Visibility')">
+                                <label class="narp-check">
+                                    <input v-model="form.personal" type="radio" :value="false" />
+                                    <span>{{ __('Shared with the team') }}</span>
+                                </label>
+                                <label class="narp-check">
+                                    <input v-model="form.personal" type="radio" :value="true" />
+                                    <span>{{ __('Private (only me)') }}</span>
+                                </label>
+                            </div>
+                        </div>
                         <div class="narp-field">
                             <label class="narp-label">{{ __('Content') }}</label>
                             <textarea v-model="form.content" class="narp-textarea" rows="12" maxlength="5000" />
@@ -89,7 +98,7 @@
                                 <h3 class="narp-view-title">{{ selected.title }}</h3>
                                 <div class="narp-view-meta">
                                     {{ selected.category || __('No category') }}
-                                    <span class="narp-badge">{{ selected.personal ? __('Personal') : __('Shared with the team') }}</span>
+                                    <span class="narp-badge">{{ selected.personal ? __('Private') : __('Shared with the team') }}</span>
                                 </div>
                             </div>
                             <div class="narp-view-actions">
@@ -160,7 +169,7 @@ const filtered = computed(() => {
 /* grupată: întâi prompturile personale, apoi categoriile în ordine alfabetică, la final cele fără categorie */
 const grouped = computed(() => {
     const mine = filtered.value.filter(p => p.personal)
-    const groups = mine.length && filter.value !== '@mine' ? [{ name: '@mine', special: 'My prompts', items: mine }] : []
+    const groups = mine.length && filter.value !== '@mine' ? [{ name: '@mine', special: 'Private', items: mine }] : []
     const rest = filter.value === '@mine' ? mine : filtered.value.filter(p => !p.personal)
     const byCat = {}
     rest.forEach(p => { (byCat[p.category || ''] ||= []).push(p) })
@@ -325,6 +334,7 @@ onMounted(load)
     vertical-align: middle;
 }
 .narp-view-meta { margin-top: 0.3rem; font-size: 0.78rem; color: var(--ai-text-muted); }
+.narp-visibility { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
 .narp-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; color: var(--ai-text); cursor: pointer; }
 
 /* ─── Split layout ─── */
