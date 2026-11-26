@@ -29,6 +29,7 @@
                         @click="pick(p)"
                     >
                         <div class="nar-picker-item-title">{{ p.title }}</div>
+                        <div v-if="p.category || p.personal" class="nar-picker-item-meta">{{ p.category }}<template v-if="p.category && p.personal"> · </template>{{ p.personal ? __('Personal') : '' }}</div>
                         <div class="nar-picker-item-preview">{{ p.content.substring(0, 100) }}{{ p.content.length > 100 ? '…' : '' }}</div>
                     </button>
                 </template>
@@ -50,12 +51,14 @@ const loading     = ref(false)
 const search      = ref('')
 const searchInput = ref(null)
 
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
 const filtered = computed(() => {
-    const q = search.value.trim().toLowerCase()
-    if (!q) return prompts.value
-    return prompts.value.filter(p =>
-        p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q)
-    )
+    const words = fold(search.value).split(/\s+/).filter(Boolean)
+    return prompts.value.filter(p => {
+        const hay = fold(p.title + ' ' + p.content + ' ' + (p.category || ''))
+        return words.every(w => hay.includes(w))
+    })
 })
 
 onMounted(async () => {

@@ -3,6 +3,12 @@
         <!-- Toolbar -->
         <div class="narp-toolbar">
             <input v-model="search" class="narp-search" :placeholder="__('Search prompts…')" />
+            <select v-model="filter" class="narp-filter" :aria-label="__('Category')">
+                <option value="">{{ __('All categories') }}</option>
+                <option value="@mine">{{ __('My prompts') }}</option>
+                <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+                <option value="@none">{{ __('No category') }}</option>
+            </select>
             <button class="narp-btn-add" @click="startCreate">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -18,16 +24,22 @@
                 <div v-if="loading" class="narp-state">…</div>
                 <div v-else-if="!filtered.length" class="narp-state">{{ __('No prompts defined') }}</div>
                 <div v-else class="narp-list">
-                    <div
-                        v-for="p in filtered"
-                        :key="p.id"
-                        class="narp-item"
-                        :class="{ 'narp-item--active': selectedId === p.id }"
-                        @click="selectPrompt(p)"
-                    >
-                        <div class="narp-item-title">{{ p.title }}</div>
-                        <div class="narp-item-preview">{{ p.content.substring(0, 90) }}{{ p.content.length > 90 ? '…' : '' }}</div>
-                    </div>
+                    <template v-for="g in grouped" :key="g.name">
+                        <div class="narp-group">{{ g.special ? __(g.special) : g.name }} <span>{{ g.items.length }}</span></div>
+                        <div
+                            v-for="p in g.items"
+                            :key="p.id"
+                            class="narp-item"
+                            :class="{ 'narp-item--active': selectedId === p.id }"
+                            @click="selectPrompt(p)"
+                        >
+                            <div class="narp-item-title">
+                                {{ p.title }}
+                                <span v-if="p.personal" class="narp-badge">{{ __('Personal') }}</span>
+                            </div>
+                            <div class="narp-item-preview">{{ p.content.substring(0, 90) }}{{ p.content.length > 90 ? '…' : '' }}</div>
+                        </div>
+                    </template>
                 </div>
             </div>
 
@@ -41,6 +53,17 @@
                             <label class="narp-label">{{ __('Title') }}</label>
                             <input v-model="form.title" class="narp-input" maxlength="255" />
                         </div>
+                        <div class="narp-field">
+                            <label class="narp-label" for="narp-category">{{ __('Category') }}</label>
+                            <input id="narp-category" v-model="form.category" class="narp-input" maxlength="60" list="narp-categories" :placeholder="__('e.g. Sales, Customers, Stock')" />
+                            <datalist id="narp-categories">
+                                <option v-for="c in categories" :key="c" :value="c" />
+                            </datalist>
+                        </div>
+                        <label class="narp-check">
+                            <input v-model="form.personal" type="checkbox" />
+                            <span>{{ __('Only for me (personal prompt)') }}</span>
+                        </label>
                         <div class="narp-field">
                             <label class="narp-label">{{ __('Content') }}</label>
                             <textarea v-model="form.content" class="narp-textarea" rows="12" maxlength="5000" />
@@ -62,7 +85,13 @@
                 <template v-else-if="selected">
                     <div class="narp-view">
                         <div class="narp-view-header">
-                            <h3 class="narp-view-title">{{ selected.title }}</h3>
+                            <div>
+                                <h3 class="narp-view-title">{{ selected.title }}</h3>
+                                <div class="narp-view-meta">
+                                    {{ selected.category || __('No category') }}
+                                    <span class="narp-badge">{{ selected.personal ? __('Personal') : __('Shared with the team') }}</span>
+                                </div>
+                            </div>
                             <div class="narp-view-actions">
                                 <button class="narp-btn narp-btn--small" @click="editPrompt(selected)">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -109,14 +138,35 @@ const search     = ref('')
 const selectedId = ref(null)
 const editMode   = ref(false)
 const editingId  = ref(null)
-const form       = ref({ title: '', content: '' })
+const filter     = ref('')
+const form       = ref({ title: '', content: '', category: '', personal: false })
 
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+const categories = computed(() => [...new Set(prompts.value.map(p => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b)))
+
+/* căutarea ignoră diacriticele și cere toate cuvintele (în titlu, conținut sau categorie) */
 const filtered = computed(() => {
-    const q = search.value.trim().toLowerCase()
-    if (!q) return prompts.value
-    return prompts.value.filter(p =>
-        p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q)
-    )
+    const words = fold(search.value).split(/\s+/).filter(Boolean)
+    return prompts.value.filter(p => {
+        if (filter.value === '@mine' && !p.personal) return false
+        if (filter.value === '@none' && p.category) return false
+        if (filter.value && filter.value[0] !== '@' && p.category !== filter.value) return false
+        const hay = fold(p.title + ' ' + p.content + ' ' + (p.category || ''))
+        return words.every(w => hay.includes(w))
+    })
+})
+
+/* grupată: întâi prompturile personale, apoi categoriile în ordine alfabetică, la final cele fără categorie */
+const grouped = computed(() => {
+    const mine = filtered.value.filter(p => p.personal)
+    const groups = mine.length && filter.value !== '@mine' ? [{ name: '@mine', special: 'My prompts', items: mine }] : []
+    const rest = filter.value === '@mine' ? mine : filtered.value.filter(p => !p.personal)
+    const byCat = {}
+    rest.forEach(p => { (byCat[p.category || ''] ||= []).push(p) })
+    Object.keys(byCat).sort((a, b) => (a === '') - (b === '') || a.localeCompare(b))
+        .forEach(k => groups.push({ name: k || '@none', special: k ? null : 'No category', items: byCat[k] }))
+    return groups
 })
 
 const selected = computed(() => prompts.value.find(p => p.id === selectedId.value) || null)
@@ -140,13 +190,13 @@ function selectPrompt(p) {
 function startCreate() {
     editingId.value  = null
     selectedId.value = null
-    form.value       = { title: '', content: '' }
+    form.value       = { title: '', content: '', category: filter.value && filter.value[0] !== '@' ? filter.value : '', personal: filter.value === '@mine' }
     editMode.value   = true
 }
 
 function editPrompt(p) {
     editingId.value = p.id
-    form.value      = { title: p.title, content: p.content }
+    form.value      = { title: p.title, content: p.content, category: p.category || '', personal: !!p.personal }
     editMode.value  = true
 }
 
@@ -164,7 +214,7 @@ async function savePrompt() {
         const r = await fetch(url, {
             method,
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-            body: JSON.stringify(form.value),
+            body: JSON.stringify({ ...form.value, category: form.value.category.trim() || null }),
         })
         const j = await r.json()
         editMode.value  = false
@@ -239,6 +289,43 @@ onMounted(load)
     white-space: nowrap;
 }
 .narp-btn-add:hover { background: var(--ai-accent-hover); }
+
+.narp-filter {
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--ai-border);
+    border-radius: var(--ai-radius-sm);
+    background: var(--ai-bg-soft);
+    color: var(--ai-text);
+    font-size: 0.82rem;
+    max-width: 200px;
+}
+.narp-group {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.45rem 0.85rem;
+    background: var(--ai-bg-soft);
+    border-bottom: 1px solid var(--ai-border);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ai-text-muted);
+}
+.narp-group span { font-weight: 500; color: var(--ai-text-faint); margin-left: 0.25rem; }
+.narp-badge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--ai-accent-light);
+    color: var(--ai-accent);
+    font-size: 0.66rem;
+    font-weight: 600;
+    vertical-align: middle;
+}
+.narp-view-meta { margin-top: 0.3rem; font-size: 0.78rem; color: var(--ai-text-muted); }
+.narp-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; color: var(--ai-text); cursor: pointer; }
 
 /* ─── Split layout ─── */
 .narp-content {

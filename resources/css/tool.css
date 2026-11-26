@@ -673,6 +673,12 @@
     color: var(--ai-text);
     margin-bottom: 0.2rem;
 }
+.nar-picker-item-meta {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--ai-accent);
+    margin-bottom: 0.1rem;
+}
 .nar-picker-item-preview {
     font-size: 0.78rem;
     color: var(--ai-text-muted);

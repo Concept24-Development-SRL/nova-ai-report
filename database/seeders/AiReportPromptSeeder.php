@@ -199,6 +199,8 @@ class AiReportPromptSeeder extends Seeder
                 [
                     'content'    => $data['content'],
                     'sort_order' => $data['sort_order'],
+                    // categoria = prefixul titlului („Vânzări: …”), ca în galeria grupată
+                    'category'   => str_contains($data['title'], ':') ? trim(strstr($data['title'], ':', true)) : null,
                 ]
             );
         }
