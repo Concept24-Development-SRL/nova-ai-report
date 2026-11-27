@@ -2,6 +2,7 @@
 
 namespace Concept24\NovaAiReport\Http\Controllers;
 
+use Concept24\NovaAiReport\Models\AiReportLog;
 use Concept24\NovaAiReport\Models\Prompt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,12 @@ class PromptController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        return response()->json(['prompts' => Prompt::query()->visibleTo($request->user()?->getAuthIdentifier())->get()]);
+        return response()->json([
+            'prompts'       => Prompt::query()->visibleTo($request->user()?->getAuthIdentifier())->get(),
+            // costul mediu al unei rulări de raport (ultimele 30 de zile), pentru costul estimat al unei alerte
+            'avg_run_cost'  => round((float) AiReportLog::query()->where('created_at', '>=', now()->subDays(30))->avg('cost_usd'), 4) ?: 0.12,
+            'alert_options' => Prompt::ALERT_INTERVALS,
+        ]);
     }
 
     public function store(Request $request): JsonResponse
@@ -66,6 +72,13 @@ class PromptController extends Controller
             'category'   => ['sometimes', 'nullable', 'string', 'max:60'],
             'personal'   => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'nullable', 'integer'],
+            // rulare ca alertă: frecvența minimă o oră; intervalul orar opțional (de la < până la)
+            'alert_enabled'        => ['sometimes', 'boolean'],
+            'alert_mode'           => ['sometimes', 'in:'.implode(',', Prompt::ALERT_MODES)],
+            'alert_interval_hours' => ['nullable', 'integer', // fără „sometimes”: altfel required_if_accepted nu se verifică când lipsește
+                'in:'.implode(',', Prompt::ALERT_INTERVALS), 'required_if_accepted:alert_enabled'],
+            'alert_from'           => ['sometimes', 'nullable', 'integer', 'between:0,23'],
+            'alert_to'             => ['sometimes', 'nullable', 'integer', 'between:1,24'], // „până la” ≤ „de la” = toată ziua (Prompt::nextAlertRun)
         ];
     }
 }

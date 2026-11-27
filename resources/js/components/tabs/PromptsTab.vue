@@ -6,6 +6,7 @@
             <select v-model="filter" class="narp-filter" :aria-label="__('Category')">
                 <option value="">{{ __('All categories') }}</option>
                 <option value="@mine">{{ __('Private') }}</option>
+                <option value="@scheduled">{{ __('Scheduled (alerts and reports)') }}</option>
                 <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
                 <option value="@none">{{ __('No category') }}</option>
             </select>
@@ -25,7 +26,12 @@
                 <div v-else-if="!filtered.length" class="narp-state">{{ __('No prompts defined') }}</div>
                 <div v-else class="narp-list">
                     <template v-for="g in grouped" :key="g.name">
-                        <div class="narp-group">{{ g.special ? __(g.special) : g.name }} <span>{{ g.items.length }}</span></div>
+                        <button type="button" class="narp-group" :aria-expanded="isOpen(g) ? 'true' : 'false'" @click="toggleGroup(g)">
+                            <svg class="narp-chevron" :class="{ 'narp-chevron--open': isOpen(g) }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                            {{ g.special ? __(g.special) : g.name }} <span>{{ g.items.length }}</span>
+                            <span v-if="g.scheduled" class="narp-group-sched">{{ g.scheduled }} ⏱</span>
+                        </button>
+                        <template v-if="isOpen(g)">
                         <div
                             v-for="p in g.items"
                             :key="p.id"
@@ -38,7 +44,11 @@
                                 <span v-if="p.personal" class="narp-badge">{{ __('Private') }}</span>
                             </div>
                             <div class="narp-item-preview">{{ p.content.substring(0, 90) }}{{ p.content.length > 90 ? '…' : '' }}</div>
+                            <div v-if="p.alert_enabled" class="narp-item-sched">
+                                ⏱ {{ p.alert_mode === 'report' ? __('Report') : __('Alert') }} · {{ __(everyKey(p.alert_interval_hours || 24), { n: String(p.alert_interval_hours || 24) }) }}{{ scheduleWindow(p) }}
+                            </div>
                         </div>
+                        </template>
                     </template>
                 </div>
             </div>
@@ -77,6 +87,47 @@
                             <label class="narp-label">{{ __('Content') }}</label>
                             <textarea v-model="form.content" class="narp-textarea" rows="12" maxlength="5000" />
                         </div>
+                        <div class="narp-field narp-alert">
+                            <label class="narp-check">
+                                <input v-model="form.alert_enabled" type="checkbox" />
+                                <span><b>{{ __('Run on a schedule') }}</b> — {{ __('the BI Analyst runs the prompt by itself, at the chosen times') }}</span>
+                            </label>
+                            <template v-if="form.alert_enabled">
+                                <div class="narp-visibility narp-mode" role="radiogroup" :aria-label="__('Type')">
+                                    <label class="narp-check">
+                                        <input v-model="form.alert_mode" type="radio" value="alert" />
+                                        <span><b>{{ __('Alert') }}</b> — {{ __('only when the condition is met') }}</span>
+                                    </label>
+                                    <label class="narp-check">
+                                        <input v-model="form.alert_mode" type="radio" value="report" />
+                                        <span><b>{{ __('Report') }}</b> — {{ __('delivered every time, as a conversation in Atlas') }}</span>
+                                    </label>
+                                </div>
+                                <div class="narp-alert-row">
+                                    <label class="narp-label" for="narp-every">{{ __('Frequency') }}</label>
+                                    <select id="narp-every" v-model.number="form.alert_interval_hours" class="narp-filter">
+                                        <option v-for="h in alertOptions" :key="h" :value="h">{{ __(everyKey(h), { n: String(h) }) }}</option>
+                                    </select>
+                                    <template v-if="form.alert_interval_hours < 24">
+                                        <label class="narp-label" for="narp-from">{{ __('Between') }}</label>
+                                        <select id="narp-from" v-model.number="form.alert_from" class="narp-filter">
+                                            <option v-for="h in 24" :key="h" :value="h - 1">{{ hour(h - 1) }}</option>
+                                        </select>
+                                        <label class="narp-label" for="narp-to">{{ __('and') }}</label>
+                                        <select id="narp-to" v-model.number="form.alert_to" class="narp-filter">
+                                            <option v-for="h in 24" :key="h" :value="h">{{ hour(h) }}</option>
+                                        </select>
+                                    </template>
+                                    <template v-else>
+                                        <label class="narp-label" for="narp-at">{{ __('At') }}</label>
+                                        <select id="narp-at" v-model.number="form.alert_from" class="narp-filter">
+                                            <option v-for="h in 24" :key="h" :value="h - 1">{{ hour(h - 1) }}</option>
+                                        </select>
+                                    </template>
+                                </div>
+                                <p class="narp-hint">{{ __('Estimated cost') }}: ~{{ estimate.runs }} {{ __('runs / month') }} × {{ money(avgRunCost) }} ≈ <b>{{ money(estimate.cost) }} / {{ __('month') }}</b>. <template v-if="form.alert_mode === 'alert'">{{ __('Write the prompt as a condition, e.g. “Alert me if yesterday’s sales are more than 30% below the 4-week average.”') }}</template></p>
+                            </template>
+                        </div>
                         <div class="narp-form-actions">
                             <button
                                 class="narp-btn narp-btn--accent"
@@ -93,6 +144,11 @@
                 <!-- View selected prompt -->
                 <template v-else-if="selected">
                     <div class="narp-view">
+                        <p v-if="selected.alert_enabled" class="narp-alert-info">
+                            <b>{{ selected.alert_mode === 'report' ? __('Scheduled report') : __('Alert') }}:</b> {{ __(everyKey(selected.alert_interval_hours || 24), { n: String(selected.alert_interval_hours || 24) }) }}{{ scheduleWindow(selected) }}
+                            <template v-if="selected.alert_last_run_at"> · {{ __('last run') }} {{ when(selected.alert_last_run_at) }}: <span :class="'narp-status narp-status--' + selected.alert_last_status">{{ __(statusKey(selected.alert_last_status)) }}</span><template v-if="selected.alert_last_summary"> — {{ selected.alert_last_summary }}</template></template>
+                            <template v-if="selected.alert_next_run_at"> · {{ __('next') }} {{ when(selected.alert_next_run_at) }}</template>
+                        </p>
                         <div class="narp-view-header">
                             <div>
                                 <h3 class="narp-view-title">{{ selected.title }}</h3>
@@ -148,7 +204,35 @@ const selectedId = ref(null)
 const editMode   = ref(false)
 const editingId  = ref(null)
 const filter     = ref('')
-const form       = ref({ title: '', content: '', category: '', personal: false })
+const blankAlert = { alert_enabled: false, alert_mode: 'alert', alert_interval_hours: 24, alert_from: 8, alert_to: 24 }
+const form       = ref({ title: '', content: '', category: '', personal: false, ...blankAlert })
+const avgRunCost   = ref(0.12)
+const alertOptions = ref([1, 2, 3, 6, 12, 24, 168])
+
+/* cheile de traducere se traduc în template (`__()`); din script, Nova.__ nu vede traducerile pachetului */
+const hour = h => String(h).padStart(2, '0') + ':00'
+const money = v => '$' + Number(v).toFixed(v < 1 ? 3 : 2)
+const everyKey = h => h === 1 ? 'Every hour' : h < 24 ? 'Every :n hours' : h === 24 ? 'Daily' : 'Weekly (Monday)'
+const scheduleWindow = p => {
+    if ((p.alert_interval_hours || 24) >= 24) return ', ' + hour(p.alert_from ?? 8)
+    const from = p.alert_from ?? 0, to = p.alert_to ?? 24
+    return from === 0 && to === 24 ? '' : ', ' + hour(from) + '–' + hour(to)
+}
+const statusKey = s => ({ alert: 'ALERT', ok: 'OK', unclear: 'unclear', failed: 'failed', done: 'delivered' }[s] || s)
+const when = v => v ? new Date(v).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+
+/* rulări pe lună ca în Prompt::alertRunsPerMonth(), × costul mediu al unui raport */
+const estimate = computed(() => {
+    const every = form.value.alert_interval_hours || 24
+    let runs
+    if (every >= 24) runs = every === 168 ? 30 / 7 : 30
+    else {
+        const from = form.value.alert_from ?? 0
+        const to = form.value.alert_to > from ? form.value.alert_to : 24
+        runs = Math.ceil((to - from) / every) * 30
+    }
+    return { runs: Math.round(runs), cost: runs * avgRunCost.value }
+})
 
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -160,6 +244,7 @@ const filtered = computed(() => {
     return prompts.value.filter(p => {
         if (filter.value === '@mine' && !p.personal) return false
         if (filter.value === '@none' && p.category) return false
+        if (filter.value === '@scheduled' && !p.alert_enabled) return false
         if (filter.value && filter.value[0] !== '@' && p.category !== filter.value) return false
         const hay = fold(p.title + ' ' + p.content + ' ' + (p.category || ''))
         return words.every(w => hay.includes(w))
@@ -175,8 +260,21 @@ const grouped = computed(() => {
     rest.forEach(p => { (byCat[p.category || ''] ||= []).push(p) })
     Object.keys(byCat).sort((a, b) => (a === '') - (b === '') || a.localeCompare(b))
         .forEach(k => groups.push({ name: k || '@none', special: k ? null : 'No category', items: byCat[k] }))
+    groups.forEach(g => { g.scheduled = g.items.filter(p => p.alert_enabled).length })
     return groups
 })
+
+/* grupurile se pliază: închise implicit (mai puțin „Private” și grupul promptului ales); deschise toate cât se caută sau se filtrează */
+const openGroups = ref(new Set(['@mine']))
+const isOpen = g => search.value.trim() !== '' || filter.value !== '' || openGroups.value.has(g.name) || g.items.some(p => p.id === selectedId.value)
+function toggleGroup(g) {
+    const s = new Set(openGroups.value)
+    if (isOpen(g)) {
+        s.delete(g.name)
+        if (g.items.some(p => p.id === selectedId.value)) selectedId.value = null
+    } else s.add(g.name)
+    openGroups.value = s
+}
 
 const selected = computed(() => prompts.value.find(p => p.id === selectedId.value) || null)
 
@@ -186,6 +284,8 @@ async function load() {
         const r = await fetch(API)
         const j = await r.json()
         prompts.value = j.prompts || []
+        if (j.avg_run_cost) avgRunCost.value = j.avg_run_cost
+        if (j.alert_options) alertOptions.value = j.alert_options
     } finally {
         loading.value = false
     }
@@ -199,13 +299,17 @@ function selectPrompt(p) {
 function startCreate() {
     editingId.value  = null
     selectedId.value = null
-    form.value       = { title: '', content: '', category: filter.value && filter.value[0] !== '@' ? filter.value : '', personal: filter.value === '@mine' }
+    form.value       = { title: '', content: '', category: filter.value && filter.value[0] !== '@' ? filter.value : '', personal: filter.value === '@mine', ...blankAlert }
     editMode.value   = true
 }
 
 function editPrompt(p) {
     editingId.value = p.id
-    form.value      = { title: p.title, content: p.content, category: p.category || '', personal: !!p.personal }
+    form.value      = {
+        title: p.title, content: p.content, category: p.category || '', personal: !!p.personal,
+        alert_enabled: !!p.alert_enabled, alert_mode: p.alert_mode || 'alert', alert_interval_hours: p.alert_interval_hours || 24,
+        alert_from: p.alert_from ?? ((p.alert_interval_hours || 24) >= 24 ? 8 : 0), alert_to: p.alert_to ?? 24,
+    }
     editMode.value  = true
 }
 
@@ -309,6 +413,14 @@ onMounted(load)
     max-width: 200px;
 }
 .narp-group {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--ai-border);
+    text-align: left;
+    cursor: pointer;
     position: sticky;
     top: 0;
     z-index: 1;
@@ -321,7 +433,14 @@ onMounted(load)
     letter-spacing: 0.05em;
     color: var(--ai-text-muted);
 }
-.narp-group span { font-weight: 500; color: var(--ai-text-faint); margin-left: 0.25rem; }
+.narp-group span { font-weight: 500; color: var(--ai-text-faint); margin-left: 0.1rem; }
+.narp-group:hover { color: var(--ai-text); }
+.narp-group .narp-group-sched { margin-left: auto; color: #92400e; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.dark .narp-group .narp-group-sched { color: #fcd34d; }
+.narp-chevron { flex: none; transition: transform 0.15s; }
+.narp-chevron--open { transform: rotate(90deg); }
+.narp-item-sched { margin-top: 0.3rem; font-size: 0.72rem; font-weight: 600; color: #92400e; }
+.dark .narp-item-sched { color: #fcd34d; }
 .narp-badge {
     display: inline-block;
     margin-left: 0.35rem;
@@ -335,6 +454,16 @@ onMounted(load)
 }
 .narp-view-meta { margin-top: 0.3rem; font-size: 0.78rem; color: var(--ai-text-muted); }
 .narp-visibility { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.narp-alert { border: 1px solid var(--ai-border); border-radius: var(--ai-radius-sm); padding: 0.65rem 0.75rem; background: var(--ai-bg-soft); }
+.narp-alert-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.6rem; margin-top: 0.6rem; }
+.narp-alert-row .narp-label { margin: 0; }
+.narp-hint { margin: 0.55rem 0 0; font-size: 0.78rem; color: var(--ai-text-muted); line-height: 1.5; }
+.narp-alert-info { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-radius: var(--ai-radius-sm); background: var(--ai-bg-soft); border: 1px solid var(--ai-border); font-size: 0.8rem; color: var(--ai-text); }
+.narp-badge--alert { background: #fef3c7; color: #92400e; }
+.dark .narp-badge--alert { background: #451a03; color: #fcd34d; }
+.narp-status--alert, .narp-status--failed { color: var(--ai-red); font-weight: 600; }
+.narp-status--ok, .narp-status--done { color: #15803d; font-weight: 600; }
+.narp-mode { margin-top: 0.55rem; }
 .narp-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; color: var(--ai-text); cursor: pointer; }
 
 /* ─── Split layout ─── */
