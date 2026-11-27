@@ -207,13 +207,13 @@ const filter     = ref('')
 const blankAlert = { alert_enabled: false, alert_mode: 'alert', alert_interval_minutes: 1440, alert_from: 8, alert_to: 24 }
 const form       = ref({ title: '', content: '', category: '', personal: false, ...blankAlert })
 const avgRunCost   = ref(0.12)
-const alertOptions = ref([5, 30, 60, 120, 180, 360, 720, 1440, 10080])
+const alertOptions = ref([5, 30, 60, 120, 180, 360, 720, 1440, 10080, 43200])
 
 /* cheile de traducere se traduc în template (`__()`); din script, Nova.__ nu vede traducerile pachetului */
 const hour = h => String(h).padStart(2, '0') + ':00'
 const money = v => '$' + Number(v).toFixed(v < 1 ? 3 : 2)
 /* frecvența e în minute: sub o oră „la :n minute”, apoi „la :n ore”, zilnic (1440), săptămânal (10080) */
-const everyKey = m => m < 60 ? 'Every :n minutes' : m === 60 ? 'Every hour' : m < 1440 ? 'Every :n hours' : m === 1440 ? 'Daily' : 'Weekly (Monday)'
+const everyKey = m => m < 60 ? 'Every :n minutes' : m === 60 ? 'Every hour' : m < 1440 ? 'Every :n hours' : m === 1440 ? 'Daily' : m === 10080 ? 'Weekly (Monday)' : 'Monthly (on the 1st)'
 const everyN = m => m < 60 ? m : m / 60
 const scheduleWindow = p => {
     if ((p.alert_interval_minutes || 1440) >= 1440) return ', ' + hour(p.alert_from ?? 8)
@@ -227,7 +227,7 @@ const when = v => v ? new Date(v).toLocaleString(undefined, { day: '2-digit', mo
 const estimate = computed(() => {
     const every = form.value.alert_interval_minutes || 1440
     let runs
-    if (every >= 1440) runs = every === 10080 ? 30 / 7 : 30
+    if (every >= 1440) runs = every === 43200 ? 1 : every === 10080 ? 30 / 7 : 30
     else {
         const from = form.value.alert_from ?? 0
         const to = form.value.alert_to > from ? form.value.alert_to : 24

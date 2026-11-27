@@ -12,8 +12,10 @@ use Illuminate\Support\Carbon;
  */
 class Prompt extends Model
 {
-    /** Frecvențele permise, în minute: de la 5 minute; 1440 = zilnic, 10080 = săptămânal (lunea). */
-    public const ALERT_INTERVALS = [5, 30, 60, 120, 180, 360, 720, 1440, 10080];
+    /** Frecvențele permise, în minute: de la 5 minute; 1440 = zilnic, 10080 = săptămânal (lunea), 43200 = lunar (pe 1). */
+    public const ALERT_INTERVALS = [5, 30, 60, 120, 180, 360, 720, 1440, 10080, 43200];
+
+    public const MONTHLY = 43200;
 
     /** `alert` = semnalat doar când condiția e îndeplinită (ALERTĂ / OK); `report` = livrat la fiecare rulare. */
     public const ALERT_MODES = ['alert', 'report'];
@@ -66,12 +68,18 @@ class Prompt extends Model
 
     /**
      * Următoarea rulare, strict după `$after`. Rulările cad la minut fix, din `alert_from` (ora; implicit 0, iar la zilnic /
-     * săptămânal 8) din `alert_interval_minutes` în `alert_interval_minutes` minute, cât ora e sub `alert_to` (implicit 24);
-     * zilnic = o dată pe zi, la `alert_from`; săptămânal = lunea, la `alert_from`.
+     * săptămânal / lunar 8) din `alert_interval_minutes` în `alert_interval_minutes` minute, cât ora e sub `alert_to` (implicit 24);
+     * zilnic = o dată pe zi, la `alert_from`; săptămânal = lunea; lunar = pe 1 ale lunii, la `alert_from`.
      */
     public function nextAlertRun(Carbon $after): Carbon
     {
         [$every, $from, $to] = $this->alertWindow();
+
+        if ($every === self::MONTHLY) {
+            $slot = $after->copy()->startOfMonth()->setTime($from, 0);
+
+            return $slot->greaterThan($after) ? $slot : $after->copy()->startOfMonth()->addMonthNoOverflow()->setTime($from, 0);
+        }
 
         for ($day = 0; $day <= 8; $day++) {
             $date = $after->copy()->startOfDay()->addDays($day);
@@ -100,7 +108,11 @@ class Prompt extends Model
         [$every, $from, $to] = $this->alertWindow();
 
         if ($every >= 1440) {
-            return $every === 10080 ? 30 / 7 : 30;
+            return match ($every) {
+                self::MONTHLY => 1,
+                10080         => 30 / 7,
+                default       => 30,
+            };
         }
 
         return count(range($from * 60, $to * 60 - 1, $every)) * 30;
