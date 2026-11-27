@@ -67,18 +67,18 @@ class Prompt extends Model
     }
 
     /**
-     * Următoarea rulare, strict după `$after`. Rulările cad la minut fix, din `alert_from` (ora; implicit 0, iar la zilnic /
-     * săptămânal / lunar 8) din `alert_interval_minutes` în `alert_interval_minutes` minute, cât ora e sub `alert_to` (implicit 24);
-     * zilnic = o dată pe zi, la `alert_from`; săptămânal = lunea; lunar = pe 1 ale lunii, la `alert_from`.
+     * Următoarea rulare, strict după `$after`. Rulările cad la minut fix, din `alert_from` (minutul din zi, din 30 în 30;
+     * implicit 0, iar la zilnic / săptămânal / lunar 08:00) din `alert_interval_minutes` în `alert_interval_minutes` minute,
+     * cât sunt înainte de `alert_to` (implicit 24:00); zilnic = o dată pe zi, la `alert_from`; săptămânal = lunea; lunar = pe 1.
      */
     public function nextAlertRun(Carbon $after): Carbon
     {
         [$every, $from, $to] = $this->alertWindow();
 
         if ($every === self::MONTHLY) {
-            $slot = $after->copy()->startOfMonth()->setTime($from, 0);
+            $slot = $after->copy()->startOfMonth()->addMinutes($from);
 
-            return $slot->greaterThan($after) ? $slot : $after->copy()->startOfMonth()->addMonthNoOverflow()->setTime($from, 0);
+            return $slot->greaterThan($after) ? $slot : $after->copy()->startOfMonth()->addMonthNoOverflow()->addMinutes($from);
         }
 
         for ($day = 0; $day <= 8; $day++) {
@@ -88,9 +88,7 @@ class Prompt extends Model
                 continue;
             }
 
-            $minutes = $every >= 1440 ? [$from * 60] : range($from * 60, $to * 60 - 1, $every);
-
-            foreach ($minutes as $minute) {
+            foreach ($every >= 1440 ? [$from] : range($from, $to - 1, $every) as $minute) {
                 $slot = $date->copy()->addMinutes($minute);
 
                 if ($slot->greaterThan($after)) {
@@ -115,15 +113,15 @@ class Prompt extends Model
             };
         }
 
-        return count(range($from * 60, $to * 60 - 1, $every)) * 30;
+        return count(range($from, $to - 1, $every)) * 30;
     }
 
-    /** @return array{0: int, 1: int, 2: int} frecvența în minute, ora de început, ora de sfârșit (exclusiv) */
+    /** @return array{0: int, 1: int, 2: int} frecvența, începutul și sfârșitul (exclusiv) intervalului — toate în minute */
     private function alertWindow(): array
     {
         $every = in_array($this->alert_interval_minutes, self::ALERT_INTERVALS, true) ? $this->alert_interval_minutes : 1440;
-        $from  = $this->alert_from ?? ($every >= 1440 ? 8 : 0);
-        $to    = $this->alert_to !== null && $this->alert_to > $from ? $this->alert_to : 24;
+        $from  = $this->alert_from ?? ($every >= 1440 ? 480 : 0);
+        $to    = $this->alert_to !== null && $this->alert_to > $from ? $this->alert_to : 1440;
 
         return [$every, $from, $to];
     }

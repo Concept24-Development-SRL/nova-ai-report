@@ -77,8 +77,8 @@ class PromptController extends Controller
             'alert_mode'             => ['sometimes', 'in:'.implode(',', Prompt::ALERT_MODES)],
             'alert_interval_minutes' => ['nullable', 'integer', // fără „sometimes”: altfel required_if_accepted nu se verifică când lipsește
                 'in:'.implode(',', Prompt::ALERT_INTERVALS), 'required_if_accepted:alert_enabled'],
-            'alert_from'           => ['sometimes', 'nullable', 'integer', 'between:0,23'],
-            'alert_to'             => ['sometimes', 'nullable', 'integer', 'between:1,24'], // „până la” ≤ „de la” = toată ziua (Prompt::nextAlertRun)
+            'alert_from'           => ['sometimes', 'nullable', 'integer', 'between:0,1410', 'multiple_of:30'], // minutul din zi
+            'alert_to'             => ['sometimes', 'nullable', 'integer', 'between:30,1440', 'multiple_of:30'], // „până la” ≤ „de la” = toată ziua (Prompt::nextAlertRun)
         ];
     }
 }
