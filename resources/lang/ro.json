@@ -543,5 +543,6 @@
     "delivered every time, as a conversation in Atlas": "livrat la fiecare rulare, ca o conversație în Atlas",
     "Scheduled report": "Raport programat",
     "delivered": "livrat",
-    "Chat BI": "Chat BI"
+    "Chat BI": "Chat BI",
+    "Every :n minutes": "La fiecare :n minute"
 }

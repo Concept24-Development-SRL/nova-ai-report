@@ -543,5 +543,6 @@
     "delivered every time, as a conversation in Atlas": "delivered every time, as a conversation in Atlas",
     "Scheduled report": "Scheduled report",
     "delivered": "delivered",
-    "Chat BI": "Chat BI"
+    "Chat BI": "Chat BI",
+    "Every :n minutes": "Every :n minutes"
 }

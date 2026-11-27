@@ -45,7 +45,7 @@
                             </div>
                             <div class="narp-item-preview">{{ p.content.substring(0, 90) }}{{ p.content.length > 90 ? '…' : '' }}</div>
                             <div v-if="p.alert_enabled" class="narp-item-sched">
-                                ⏱ {{ p.alert_mode === 'report' ? __('Report') : __('Alert') }} · {{ __(everyKey(p.alert_interval_hours || 24), { n: String(p.alert_interval_hours || 24) }) }}{{ scheduleWindow(p) }}
+                                ⏱ {{ p.alert_mode === 'report' ? __('Report') : __('Alert') }} · {{ __(everyKey(p.alert_interval_minutes || 1440), { n: String(everyN(p.alert_interval_minutes || 1440)) }) }}{{ scheduleWindow(p) }}
                             </div>
                         </div>
                         </template>
@@ -105,10 +105,10 @@
                                 </div>
                                 <div class="narp-alert-row">
                                     <label class="narp-label" for="narp-every">{{ __('Frequency') }}</label>
-                                    <select id="narp-every" v-model.number="form.alert_interval_hours" class="narp-filter">
-                                        <option v-for="h in alertOptions" :key="h" :value="h">{{ __(everyKey(h), { n: String(h) }) }}</option>
+                                    <select id="narp-every" v-model.number="form.alert_interval_minutes" class="narp-filter">
+                                        <option v-for="h in alertOptions" :key="h" :value="h">{{ __(everyKey(h), { n: String(everyN(h)) }) }}</option>
                                     </select>
-                                    <template v-if="form.alert_interval_hours < 24">
+                                    <template v-if="form.alert_interval_minutes < 1440">
                                         <label class="narp-label" for="narp-from">{{ __('Between') }}</label>
                                         <select id="narp-from" v-model.number="form.alert_from" class="narp-filter">
                                             <option v-for="h in 24" :key="h" :value="h - 1">{{ hour(h - 1) }}</option>
@@ -145,7 +145,7 @@
                 <template v-else-if="selected">
                     <div class="narp-view">
                         <p v-if="selected.alert_enabled" class="narp-alert-info">
-                            <b>{{ selected.alert_mode === 'report' ? __('Scheduled report') : __('Alert') }}:</b> {{ __(everyKey(selected.alert_interval_hours || 24), { n: String(selected.alert_interval_hours || 24) }) }}{{ scheduleWindow(selected) }}
+                            <b>{{ selected.alert_mode === 'report' ? __('Scheduled report') : __('Alert') }}:</b> {{ __(everyKey(selected.alert_interval_minutes || 1440), { n: String(everyN(selected.alert_interval_minutes || 1440)) }) }}{{ scheduleWindow(selected) }}
                             <template v-if="selected.alert_last_run_at"> · {{ __('last run') }} {{ when(selected.alert_last_run_at) }}: <span :class="'narp-status narp-status--' + selected.alert_last_status">{{ __(statusKey(selected.alert_last_status)) }}</span><template v-if="selected.alert_last_summary"> — {{ selected.alert_last_summary }}</template></template>
                             <template v-if="selected.alert_next_run_at"> · {{ __('next') }} {{ when(selected.alert_next_run_at) }}</template>
                         </p>
@@ -204,17 +204,19 @@ const selectedId = ref(null)
 const editMode   = ref(false)
 const editingId  = ref(null)
 const filter     = ref('')
-const blankAlert = { alert_enabled: false, alert_mode: 'alert', alert_interval_hours: 24, alert_from: 8, alert_to: 24 }
+const blankAlert = { alert_enabled: false, alert_mode: 'alert', alert_interval_minutes: 1440, alert_from: 8, alert_to: 24 }
 const form       = ref({ title: '', content: '', category: '', personal: false, ...blankAlert })
 const avgRunCost   = ref(0.12)
-const alertOptions = ref([1, 2, 3, 6, 12, 24, 168])
+const alertOptions = ref([5, 30, 60, 120, 180, 360, 720, 1440, 10080])
 
 /* cheile de traducere se traduc în template (`__()`); din script, Nova.__ nu vede traducerile pachetului */
 const hour = h => String(h).padStart(2, '0') + ':00'
 const money = v => '$' + Number(v).toFixed(v < 1 ? 3 : 2)
-const everyKey = h => h === 1 ? 'Every hour' : h < 24 ? 'Every :n hours' : h === 24 ? 'Daily' : 'Weekly (Monday)'
+/* frecvența e în minute: sub o oră „la :n minute”, apoi „la :n ore”, zilnic (1440), săptămânal (10080) */
+const everyKey = m => m < 60 ? 'Every :n minutes' : m === 60 ? 'Every hour' : m < 1440 ? 'Every :n hours' : m === 1440 ? 'Daily' : 'Weekly (Monday)'
+const everyN = m => m < 60 ? m : m / 60
 const scheduleWindow = p => {
-    if ((p.alert_interval_hours || 24) >= 24) return ', ' + hour(p.alert_from ?? 8)
+    if ((p.alert_interval_minutes || 1440) >= 1440) return ', ' + hour(p.alert_from ?? 8)
     const from = p.alert_from ?? 0, to = p.alert_to ?? 24
     return from === 0 && to === 24 ? '' : ', ' + hour(from) + '–' + hour(to)
 }
@@ -223,13 +225,13 @@ const when = v => v ? new Date(v).toLocaleString(undefined, { day: '2-digit', mo
 
 /* rulări pe lună ca în Prompt::alertRunsPerMonth(), × costul mediu al unui raport */
 const estimate = computed(() => {
-    const every = form.value.alert_interval_hours || 24
+    const every = form.value.alert_interval_minutes || 1440
     let runs
-    if (every >= 24) runs = every === 168 ? 30 / 7 : 30
+    if (every >= 1440) runs = every === 10080 ? 30 / 7 : 30
     else {
         const from = form.value.alert_from ?? 0
         const to = form.value.alert_to > from ? form.value.alert_to : 24
-        runs = Math.ceil((to - from) / every) * 30
+        runs = Math.ceil(((to - from) * 60) / every) * 30
     }
     return { runs: Math.round(runs), cost: runs * avgRunCost.value }
 })
@@ -307,8 +309,8 @@ function editPrompt(p) {
     editingId.value = p.id
     form.value      = {
         title: p.title, content: p.content, category: p.category || '', personal: !!p.personal,
-        alert_enabled: !!p.alert_enabled, alert_mode: p.alert_mode || 'alert', alert_interval_hours: p.alert_interval_hours || 24,
-        alert_from: p.alert_from ?? ((p.alert_interval_hours || 24) >= 24 ? 8 : 0), alert_to: p.alert_to ?? 24,
+        alert_enabled: !!p.alert_enabled, alert_mode: p.alert_mode || 'alert', alert_interval_minutes: p.alert_interval_minutes || 1440,
+        alert_from: p.alert_from ?? ((p.alert_interval_minutes || 1440) >= 1440 ? 8 : 0), alert_to: p.alert_to ?? 24,
     }
     editMode.value  = true
 }

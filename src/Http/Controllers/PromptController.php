@@ -72,10 +72,10 @@ class PromptController extends Controller
             'category'   => ['sometimes', 'nullable', 'string', 'max:60'],
             'personal'   => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'nullable', 'integer'],
-            // rulare ca alertă: frecvența minimă o oră; intervalul orar opțional (de la < până la)
-            'alert_enabled'        => ['sometimes', 'boolean'],
-            'alert_mode'           => ['sometimes', 'in:'.implode(',', Prompt::ALERT_MODES)],
-            'alert_interval_hours' => ['nullable', 'integer', // fără „sometimes”: altfel required_if_accepted nu se verifică când lipsește
+            // rulare programată: de la 5 minute la săptămânal; intervalul orar opțional (de la < până la)
+            'alert_enabled'          => ['sometimes', 'boolean'],
+            'alert_mode'             => ['sometimes', 'in:'.implode(',', Prompt::ALERT_MODES)],
+            'alert_interval_minutes' => ['nullable', 'integer', // fără „sometimes”: altfel required_if_accepted nu se verifică când lipsește
                 'in:'.implode(',', Prompt::ALERT_INTERVALS), 'required_if_accepted:alert_enabled'],
             'alert_from'           => ['sometimes', 'nullable', 'integer', 'between:0,23'],
             'alert_to'             => ['sometimes', 'nullable', 'integer', 'between:1,24'], // „până la” ≤ „de la” = toată ziua (Prompt::nextAlertRun)

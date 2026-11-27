@@ -12,15 +12,15 @@ use Illuminate\Support\Carbon;
  */
 class Prompt extends Model
 {
-    /** Frecvențele permise, în ore: minimum o oră; 24 = zilnic, 168 = săptămânal (lunea). */
-    public const ALERT_INTERVALS = [1, 2, 3, 6, 12, 24, 168];
+    /** Frecvențele permise, în minute: de la 5 minute; 1440 = zilnic, 10080 = săptămânal (lunea). */
+    public const ALERT_INTERVALS = [5, 30, 60, 120, 180, 360, 720, 1440, 10080];
 
     /** `alert` = semnalat doar când condiția e îndeplinită (ALERTĂ / OK); `report` = livrat la fiecare rulare. */
     public const ALERT_MODES = ['alert', 'report'];
 
     protected $table = 'nova_ai_report_prompts';
 
-    protected $fillable = ['title', 'content', 'category', 'sort_order', 'alert_enabled', 'alert_mode', 'alert_interval_hours', 'alert_from', 'alert_to'];
+    protected $fillable = ['title', 'content', 'category', 'sort_order', 'alert_enabled', 'alert_mode', 'alert_interval_minutes', 'alert_from', 'alert_to'];
 
     // fără `alert_enabled` aici: seederele mai vechi decât coloana (migrări de date) inserează prin model; baza are default false
     protected $attributes = ['sort_order' => 0];
@@ -30,14 +30,14 @@ class Prompt extends Model
     protected function casts(): array
     {
         return [
-            'sort_order'           => 'integer',
-            'user_id'              => 'integer',
-            'alert_enabled'        => 'boolean',
-            'alert_interval_hours' => 'integer',
-            'alert_from'           => 'integer',
-            'alert_to'             => 'integer',
-            'alert_next_run_at'    => 'datetime',
-            'alert_last_run_at'    => 'datetime',
+            'sort_order'             => 'integer',
+            'user_id'                => 'integer',
+            'alert_enabled'          => 'boolean',
+            'alert_interval_minutes' => 'integer',
+            'alert_from'             => 'integer',
+            'alert_to'               => 'integer',
+            'alert_next_run_at'      => 'datetime',
+            'alert_last_run_at'      => 'datetime',
         ];
     }
 
@@ -47,7 +47,7 @@ class Prompt extends Model
 
         // programul s-a schimbat (pornit, frecvență, interval): următoarea rulare se recalculează de acum
         static::saving(function (Prompt $prompt): void {
-            if ($prompt->isDirty(['alert_enabled', 'alert_interval_hours', 'alert_from', 'alert_to'])) {
+            if ($prompt->isDirty(['alert_enabled', 'alert_interval_minutes', 'alert_from', 'alert_to'])) {
                 $prompt->alert_next_run_at = $prompt->alert_enabled ? $prompt->nextAlertRun(now()) : null;
             }
         });
@@ -65,27 +65,25 @@ class Prompt extends Model
     }
 
     /**
-     * Următoarea rulare ca alertă, strict după `$after`. Rulările cad la ora fixă, din `alert_from` (implicit 0, iar la
-     * zilnic / săptămânal 8) din `alert_interval_hours` în `alert_interval_hours` ore, cât ora e sub `alert_to` (implicit 24);
+     * Următoarea rulare, strict după `$after`. Rulările cad la minut fix, din `alert_from` (ora; implicit 0, iar la zilnic /
+     * săptămânal 8) din `alert_interval_minutes` în `alert_interval_minutes` minute, cât ora e sub `alert_to` (implicit 24);
      * zilnic = o dată pe zi, la `alert_from`; săptămânal = lunea, la `alert_from`.
      */
     public function nextAlertRun(Carbon $after): Carbon
     {
-        $every = in_array($this->alert_interval_hours, self::ALERT_INTERVALS, true) ? $this->alert_interval_hours : 24;
-        $from  = $this->alert_from ?? ($every >= 24 ? 8 : 0);
-        $to    = $this->alert_to !== null && $this->alert_to > $from ? $this->alert_to : 24;
+        [$every, $from, $to] = $this->alertWindow();
 
         for ($day = 0; $day <= 8; $day++) {
             $date = $after->copy()->startOfDay()->addDays($day);
 
-            if ($every === 168 && ! $date->isMonday()) {
+            if ($every === 10080 && ! $date->isMonday()) {
                 continue;
             }
 
-            $hours = $every >= 24 ? [$from] : range($from, $to - 1, $every);
+            $minutes = $every >= 1440 ? [$from * 60] : range($from * 60, $to * 60 - 1, $every);
 
-            foreach ($hours as $hour) {
-                $slot = $date->copy()->setTime($hour, 0);
+            foreach ($minutes as $minute) {
+                $slot = $date->copy()->addMinutes($minute);
 
                 if ($slot->greaterThan($after)) {
                     return $slot;
@@ -93,21 +91,28 @@ class Prompt extends Model
             }
         }
 
-        return $after->copy()->addHours($every); // nu se ajunge aici; plasă de siguranță
+        return $after->copy()->addMinutes($every); // nu se ajunge aici; plasă de siguranță
     }
 
-    /** Câte rulări face alerta într-o lună (30 de zile), pentru costul estimat. */
+    /** Câte rulări face promptul programat într-o lună (30 de zile), pentru costul estimat. */
     public function alertRunsPerMonth(): float
     {
-        $every = in_array($this->alert_interval_hours, self::ALERT_INTERVALS, true) ? $this->alert_interval_hours : 24;
+        [$every, $from, $to] = $this->alertWindow();
 
-        if ($every >= 24) {
-            return $every === 168 ? 30 / 7 : 30;
+        if ($every >= 1440) {
+            return $every === 10080 ? 30 / 7 : 30;
         }
 
-        $from = $this->alert_from ?? 0;
-        $to   = $this->alert_to !== null && $this->alert_to > $from ? $this->alert_to : 24;
+        return count(range($from * 60, $to * 60 - 1, $every)) * 30;
+    }
 
-        return count(range($from, $to - 1, $every)) * 30;
+    /** @return array{0: int, 1: int, 2: int} frecvența în minute, ora de început, ora de sfârșit (exclusiv) */
+    private function alertWindow(): array
+    {
+        $every = in_array($this->alert_interval_minutes, self::ALERT_INTERVALS, true) ? $this->alert_interval_minutes : 1440;
+        $from  = $this->alert_from ?? ($every >= 1440 ? 8 : 0);
+        $to    = $this->alert_to !== null && $this->alert_to > $from ? $this->alert_to : 24;
+
+        return [$every, $from, $to];
     }
 }
