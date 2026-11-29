@@ -56,34 +56,48 @@ final class InterestTrends
      *     insights: list<array<string, mixed>>
      * }
      */
-    public static function overview(int $days = 30, string $device = 'all', string $visitor = 'all'): array
+    public static function overview(int $days = 30, string $device = 'all', string $visitor = 'all', bool $lite = false): array
     {
         $days    = in_array($days, self::DAYS, true) ? $days : 30;
         $device  = in_array($device, self::DEVICES, true) ? $device : 'all';
         $visitor = in_array($visitor, self::VISITORS, true) ? $visitor : 'all';
 
+        if ($lite) {
+            [$device, $visitor] = ['all', 'all'];
+        }
+
         $to  = CarbonImmutable::today()->subDay();
-        $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale()]));
+        $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale(), $lite ? 'lite' : 'full']));
 
         $core = KpiTables::interestsAvailable()
-            ? Cache::remember($key, now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15)), fn (): array => self::compute($days, $device, $visitor, $to))
+            ? Cache::remember($key, now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15)), fn (): array => self::compute($days, $device, $visitor, $to, $lite))
             : self::blank($days, $device, $visitor, $to, false);
 
         return $core + ['insights' => self::insights()];
     }
 
     /**
+     * Detaliul unui interes (`dimensiune:cheie`): pâlnia, primele produse, sursele de trafic, județele și drumurile; la cerere, cu cache propriu.
+     *
      * @return array<string, mixed>
      */
-    private static function compute(int $days, string $device, string $visitor, CarbonImmutable $to): array
+    public static function nodeDetail(string $nodeId, int $days = 30, string $device = 'all', string $visitor = 'all'): array
+    {
+        return InterestDetails::section('nodefull', $days, $device, $visitor, $nodeId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function compute(int $days, string $device, string $visitor, CarbonImmutable $to, bool $lite = false): array
     {
         $from     = $to->subDays($days - 1);
         $prevTo   = $from->subDay();
         $prevFrom = $prevTo->subDays($days - 1);
         $min      = self::minSessions();
 
-        $current  = self::periodTotals($from, $to, $device, $visitor);
-        $previous = self::periodTotals($prevFrom, $prevTo, $device, $visitor);
+        $current  = $lite ? self::liteTotals($from, $to) : self::periodTotals($from, $to, $device, $visitor);
+        $previous = $lite ? self::liteTotals($prevFrom, $prevTo) : self::periodTotals($prevFrom, $prevTo, $device, $visitor);
         $enough   = $current['sessions']             >= $min;
         $trendOk  = $enough && $previous['sessions'] >= $min;
 
@@ -93,42 +107,129 @@ final class InterestTrends
         $prevRows = self::rows($prevFrom, $prevTo, $device, $visitor);
 
         $nodes = [];
+        $faded = [];
 
         foreach (self::LIMITS as $dimension => $limit) {
-            $nodes = array_merge($nodes, self::dimensionNodes($dimension, $limit, $rows[$dimension] ?? [], $prevRows[$dimension] ?? [], $trendOk));
+            $built = self::dimensionNodes($dimension, $limit, $rows[$dimension] ?? [], $prevRows[$dimension] ?? [], $trendOk);
+            $nodes = array_merge($nodes, $built);
+
+            if ($trendOk) {
+                $faded = array_merge($faded, self::fadedNodes($dimension, $limit, $rows[$dimension] ?? [], $prevRows[$dimension] ?? [], $built));
+            }
         }
 
-        self::addVisitors($nodes, $from, $to, $device, $visitor);
+        if (! $lite) {
+            self::addVisitors($nodes, $from, $to, $device, $visitor);
+        }
+
         self::addWeekly($nodes, $to, $device, $visitor);
+        self::addWeekly($faded, $to, $device, $visitor);
+        $seasonal = self::addSeries($nodes, $days, $from, $to, $device, $visitor);
 
         $search     = self::searchTerms($from, $to, $prevFrom, $prevTo, $device, $visitor);
-        $searchRows = $rows['search'] ?? [];
+        $searchRows = $rows['search']     ?? [];
+        $prevSearch = $prevRows['search'] ?? [];
 
-        $payload['enough_data'] = $enough;
-        $payload['totals']      = [
+        $totalScore = round(array_sum(array_column($rows['category'] ?? [], 'score')), 1);
+        $noResults  = (int) array_sum(array_column($searchRows, 'no_results'));
+        $prevNoRes  = (int) array_sum(array_column($prevSearch, 'no_results'));
+        $conversion = $current['sessions'] > 0 ? round($current['purchases'] / $current['sessions'], 4) : 0.0;
+
+        $payload['enough_data']  = $enough;
+        $payload['trend_ok']     = $trendOk;
+        $payload['lite']         = $lite;
+        $payload['min_sessions'] = $min;
+        $payload['seasonal']     = $seasonal;
+        $payload['totals']       = [
             'sessions'   => $current['sessions'],
             'visitors'   => $current['visitors'],
-            'score'      => round(array_sum(array_column($rows['category'] ?? [], 'score')), 1),
+            'score'      => $totalScore,
             'purchases'  => $current['purchases'],
             'searches'   => (int) array_sum(array_column($searchRows, 'searches')),
-            'no_results' => (int) array_sum(array_column($searchRows, 'no_results')),
-            'conversion' => $current['sessions'] > 0 ? round($current['purchases'] / $current['sessions'], 4) : 0.0,
+            'no_results' => $noResults,
+            'conversion' => $conversion,
+            'previous'   => [
+                'sessions'   => $previous['sessions'],
+                'visitors'   => $previous['visitors'],
+                'purchases'  => $previous['purchases'],
+                'no_results' => $prevNoRes,
+                'conversion' => $previous['sessions'] > 0 ? round($previous['purchases'] / $previous['sessions'], 4) : 0.0,
+            ],
         ];
         $payload['period'] = [
             'from'          => $from->toDateString(), 'to' => $to->toDateString(),
             'previous_from' => $prevFrom->toDateString(), 'previous_to' => $prevTo->toDateString(),
         ];
         $payload['nodes']      = $nodes;
-        $payload['links']      = $nodes === [] ? [] : self::links($nodes, $to, $device, $visitor);
+        $payload['links']      = $lite || $nodes === [] ? [] : self::links($nodes, $to, $device, $visitor);
         $payload['rising']     = self::movers($nodes, 'up');
-        $payload['falling']    = self::movers($nodes, 'down');
+        $payload['falling']    = self::fallingWithFaded($nodes, $faded);
+        $payload['faded']      = array_slice(array_map(fn (array $n): array => self::mover($n) + ['dimension' => $n['dimension'], 'previous_share' => $n['previous_share']], $faded), 0, 8);
         $payload['no_results'] = $search;
-        $payload['matrix']     = array_values(array_map(
-            fn (array $node): array => ['id' => $node['id'], 'label' => $node['label'], 'interest' => $node['interest'], 'conversion' => $node['conversion']],
-            array_filter($nodes, fn (array $node): bool => $node['dimension'] === 'category'),
-        ));
+        $payload['matrix']     = self::matrix($nodes, $conversion);
+        $payload['story']      = self::story($nodes, $payload['matrix'], $payload['totals'], $trendOk);
 
         return $payload;
+    }
+
+    /**
+     * Interesele categoriilor față de conversie; `opportunity` = interes peste jumătatea intervalului și conversie sub media magazinului.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @return list<array<string, mixed>>
+     */
+    private static function matrix(array $nodes, float $shopConversion): array
+    {
+        $cats = array_values(array_filter($nodes, fn (array $node): bool => $node['dimension'] === 'category'));
+
+        if ($cats === []) {
+            return [];
+        }
+
+        $mid = (min(array_column($cats, 'interest')) + max(array_column($cats, 'interest'))) / 2;
+
+        return array_map(fn (array $node): array => [
+            'id'          => $node['id'], 'label' => $node['label'], 'interest' => $node['interest'], 'conversion' => $node['conversion'],
+            'sessions'    => $node['sessions'],
+            'opportunity' => $node['interest'] >= $mid && $node['conversion'] < $shopConversion && $node['sessions'] > 0,
+        ], $cats);
+    }
+
+    /**
+     * Cifrele „cu poveste” de la începutul filei.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @param  list<array<string, mixed>>  $matrix
+     * @param  array<string, mixed>  $totals
+     * @return array<string, mixed>
+     */
+    private static function story(array $nodes, array $matrix, array $totals, bool $trendOk): array
+    {
+        $jump = null;
+
+        foreach ($nodes as $node) {
+            if ($node['trend_status'] === 'up' && $node['trend'] !== null && $node['previous_share'] >= 0.01 && ($jump === null || $node['trend'] > $jump['trend'])) {
+                $jump = ['id' => $node['id'], 'label' => $node['label'], 'trend' => $node['trend']];
+            }
+        }
+
+        $opportunities = array_values(array_filter($matrix, fn (array $m): bool => $m['opportunity']));
+        usort($opportunities, fn (array $a, array $b): int => $b['interest'] <=> $a['interest']);
+
+        $prev = $totals['previous'];
+
+        return [
+            'jump'          => $jump,
+            'opportunities' => ['count' => count($opportunities), 'names' => array_slice(array_column($opportunities, 'label'), 0, 3)],
+            'unmet'         => [
+                'count'    => $totals['no_results'], 'previous' => $prev['no_results'],
+                'trend'    => $trendOk && $prev['no_results'] > 0 ? round(($totals['no_results'] - $prev['no_results']) / $prev['no_results'] * 100, 1) : null,
+            ],
+            'sessions'      => [
+                'value'    => $totals['sessions'], 'previous' => $prev['sessions'],
+                'change'   => $trendOk && $prev['sessions'] > 0 ? round(($totals['sessions'] - $prev['sessions']) / $prev['sessions'] * 100, 1) : null,
+            ],
+        ];
     }
 
     /**
@@ -139,23 +240,48 @@ final class InterestTrends
         $from = $to->subDays($days - 1);
 
         return [
-            'available'   => $available,
-            'enough_data' => false,
-            'days'        => $days,
-            'device'      => $device,
-            'visitor'     => $visitor,
-            'period'      => [
+            'available'    => $available,
+            'enough_data'  => false,
+            'lite'         => false,
+            'trend_ok'     => false,
+            'min_sessions' => self::minSessions(),
+            'seasonal'     => ['ready' => false, 'history_days' => 0],
+            'days'         => $days,
+            'device'       => $device,
+            'visitor'      => $visitor,
+            'period'       => [
                 'from'          => $from->toDateString(), 'to' => $to->toDateString(),
                 'previous_from' => $from->subDays($days)->toDateString(), 'previous_to' => $from->subDay()->toDateString(),
             ],
-            'totals'     => ['sessions' => 0, 'visitors' => 0, 'score' => 0.0, 'purchases' => 0, 'searches' => 0, 'no_results' => 0, 'conversion' => 0.0],
-            'nodes'      => [], 'links' => [], 'rising' => [], 'falling' => [], 'no_results' => [], 'matrix' => [],
+            'totals'     => [
+                'sessions' => 0, 'visitors' => 0, 'score' => 0.0, 'purchases' => 0, 'searches' => 0, 'no_results' => 0, 'conversion' => 0.0,
+                'previous' => ['sessions' => 0, 'visitors' => 0, 'purchases' => 0, 'no_results' => 0, 'conversion' => 0.0],
+            ],
+            'nodes'      => [], 'links' => [], 'rising' => [], 'falling' => [], 'faded' => [], 'no_results' => [], 'matrix' => [],
+            'story'      => [
+                'jump'  => null, 'opportunities' => ['count' => 0, 'names' => []],
+                'unmet' => ['count' => 0, 'previous' => 0, 'trend' => null], 'sessions' => ['value' => 0, 'previous' => 0, 'change' => null],
+            ],
         ];
     }
 
-    private static function minSessions(): int
+    public static function minSessions(): int
     {
         return max(1, (int) (config('nova-ai-report.interests.min_sessions') ?? config('kpi.interest.min_sessions', 20)));
+    }
+
+    /**
+     * Varianta ușoară pentru cardul de pe tablou: sesiunile și comenzile din rollup-urile zilnice (fără interogări pe evenimente
+     * brute); vizitatorii distincți nu se pot afla din rollup și rămân nuli.
+     *
+     * @return array{sessions: int, visitors: int|null, purchases: int}
+     */
+    private static function liteTotals(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $row = DB::table('kpi_daily_sales')->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->selectRaw('COALESCE(SUM(sessions_count), 0) AS sessions, COALESCE(SUM(orders_count), 0) AS purchases')->first();
+
+        return ['sessions' => (int) $row->sessions, 'visitors' => null, 'purchases' => (int) $row->purchases];
     }
 
     /**
@@ -180,7 +306,7 @@ final class InterestTrends
         return ['sessions' => (int) ($row->sessions ?? 0), 'visitors' => (int) ($row->visitors ?? 0), 'purchases' => (int) ($row->purchases ?? 0)];
     }
 
-    private static function segment(Builder $query, string $device, string $visitor): Builder
+    public static function segment(Builder $query, string $device, string $visitor): Builder
     {
         if ($device !== 'all') {
             $query->whereRaw(InterestAggregator::DEVICE_SQL.' = ?', [$device]);
@@ -196,7 +322,7 @@ final class InterestTrends
     /**
      * @return array{0: string, 1: string}
      */
-    private static function range(CarbonImmutable $from, CarbonImmutable $to): array
+    public static function range(CarbonImmutable $from, CarbonImmutable $to): array
     {
         return [$from->format('Y-m-d').' 00:00:00', $to->format('Y-m-d').' 23:59:59.999'];
     }
@@ -215,7 +341,7 @@ final class InterestTrends
             ->where('device', $device)->where('visitor_type', $visitor)
             ->groupBy('dimension', 'dim_key')
             ->selectRaw('dimension, dim_key, MAX(label) AS label, SUM(score) AS score, SUM(sessions) AS sessions, SUM(purchases) AS purchases,
-                SUM(searches) AS searches, SUM(no_results) AS no_results')
+                SUM(views) AS views, SUM(carts) AS carts, SUM(wishlist) AS wishlist, SUM(searches) AS searches, SUM(no_results) AS no_results')
             ->get();
 
         foreach ($rows as $row) {
@@ -225,6 +351,9 @@ final class InterestTrends
                 'score'      => (float) $row->score,
                 'sessions'   => (int) $row->sessions,
                 'purchases'  => (int) $row->purchases,
+                'views'      => (int) $row->views,
+                'carts'      => (int) $row->carts,
+                'wishlist'   => (int) $row->wishlist,
                 'searches'   => (int) $row->searches,
                 'no_results' => (int) $row->no_results,
             ];
@@ -268,21 +397,29 @@ final class InterestTrends
             [$trend, $status] = self::trend($share, $prevShare, $trendOk, isset($previous[$key]));
 
             $nodes[] = [
-                'id'           => $dimension.':'.$key,
-                'dimension'    => $dimension,
-                'key'          => (string) $key,
-                'label'        => $labels[$key]['label'],
-                'group'        => $labels[$key]['group'] ?? null,
-                'interest'     => 0,
-                'share'        => round($share, 4),
-                'trend'        => $trend,
-                'trend_status' => $status,
-                'sessions'     => $row['sessions'],
-                'visitors'     => null,
-                'purchases'    => $row['purchases'],
-                'conversion'   => $row['sessions'] > 0 ? round($row['purchases'] / $row['sessions'], 4) : 0.0,
-                'weekly'       => array_fill(0, self::WEEKS, 0.0),
-                'url'          => $labels[$key]['url'],
+                'id'             => $dimension.':'.$key,
+                'dimension'      => $dimension,
+                'key'            => (string) $key,
+                'label'          => $labels[$key]['label'],
+                'group'          => $labels[$key]['group'] ?? null,
+                'interest'       => 0,
+                'share'          => round($share, 4),
+                'previous_share' => round($prevShare, 4),
+                'score'          => round($row['score'], 1),
+                'views'          => $row['views'],
+                'carts'          => $row['carts'],
+                'wishlist'       => $row['wishlist'],
+                'trend'          => $trend,
+                'trend_status'   => $status,
+                'sessions'       => $row['sessions'],
+                'visitors'       => null,
+                'purchases'      => $row['purchases'],
+                'conversion'     => $row['sessions'] > 0 ? round($row['purchases'] / $row['sessions'], 4) : 0.0,
+                'weekly'         => array_fill(0, self::WEEKS, 0.0),
+                'series'         => [],
+                'series_ly'      => null,
+                'rising_weeks'   => 0,
+                'url'            => $labels[$key]['url'],
             ];
         }
 
@@ -319,7 +456,7 @@ final class InterestTrends
      * @param  list<string|int>  $keys
      * @return array<string, array{label: string, group?: string|null, url: string|null}>
      */
-    private static function labels(string $dimension, array $keys): array
+    public static function labels(string $dimension, array $keys): array
     {
         $ids = array_values(array_filter(array_map('intval', $keys)));
 
@@ -375,7 +512,7 @@ final class InterestTrends
         return $out;
     }
 
-    private static function novaUrl(string $resource, string $fallbackKey, int $id): string
+    public static function novaUrl(string $resource, string $fallbackKey, int $id): string
     {
         $class = 'App\\Nova\\'.ucfirst($resource);
         $key   = class_exists($class) && method_exists($class, 'uriKey') ? $class::uriKey() : $fallbackKey;
@@ -414,11 +551,21 @@ final class InterestTrends
                 $query->where('f.visitor', $visitor);
             }
 
-            $counts = $query->groupBy('f.dim_key')->selectRaw('f.dim_key, COUNT(DISTINCT f.visitor_id) AS visitors')->pluck('visitors', 'dim_key');
+            $counts = $query->groupBy('f.dim_key')
+                ->selectRaw("f.dim_key, COUNT(DISTINCT f.visitor_id) AS visitors, COUNT(DISTINCT f.session_id) AS sessions,
+                    COUNT(DISTINCT CASE WHEN f.event_name = 'purchase' THEN f.order_id END) AS purchases")
+                ->get()->keyBy('dim_key');
 
             foreach ($nodes as &$node) {
                 if ($node['dimension'] === $dimension) {
-                    $node['visitors'] = (int) ($counts[$node['key']] ?? 0);
+                    $count            = $counts->get($node['key']);
+                    $node['visitors'] = (int) ($count->visitors ?? 0);
+
+                    if ($count !== null) {
+                        $node['sessions']   = (int) $count->sessions;
+                        $node['purchases']  = (int) $count->purchases;
+                        $node['conversion'] = $node['sessions'] > 0 ? round($node['purchases'] / $node['sessions'], 4) : 0.0;
+                    }
                 }
             }
             unset($node);
@@ -463,8 +610,167 @@ final class InterestTrends
                 $series[] = $weekly[$node['id']][$week] ?? 0.0;
             }
 
-            $node['weekly'] = $series;
+            $node['weekly']       = $series;
+            $node['rising_weeks'] = self::risingWeeks($series);
         }
+        unset($node);
+    }
+
+    /**
+     * Câte săptămâni la rând (până la ultima) a crescut scorul, fiecare față de una cu scor pozitiv.
+     *
+     * @param  list<float>  $series  de la cea mai veche la cea mai nouă
+     */
+    private static function risingWeeks(array $series): int
+    {
+        $count = 0;
+
+        for ($i = count($series) - 1; $i > 0; $i--) {
+            if ($series[$i - 1] > 0 && $series[$i] > $series[$i - 1]) {
+                $count++;
+            } else {
+                break;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Seria perioadei pe nod: zilnică la 7 / 30 de zile, pe săptămâni (7 zile, ancorate la ultima zi) la 90. Cu cel puțin un an
+     * de istoric, aceeași perioadă de acum 52 de săptămâni (aceleași zile ale săptămânii) pentru suprapunere.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @return array{ready: bool, history_days: int, labels: list<string>, bucket: string}
+     */
+    private static function addSeries(array &$nodes, int $days, CarbonImmutable $from, CarbonImmutable $to, string $device, string $visitor): array
+    {
+        $weekly = $days > 30;
+        $oldest = DB::table('kpi_daily_interests')->min('date');
+        $span   = $oldest ? (int) CarbonImmutable::parse($oldest)->diffInDays($to) + 1 : 0;
+        $ready  = $oldest !== null && CarbonImmutable::parse($oldest)->lte($from->subDays(364));
+        $count  = $weekly ? (int) ceil($days / 7) : $days;
+        $labels = [];
+
+        for ($i = 0; $i < $count; $i++) {
+            $labels[] = $weekly ? $to->subDays(($count - 1 - $i) * 7 + 6)->max($from)->toDateString() : $from->addDays($i)->toDateString();
+        }
+
+        $meta = ['ready' => $ready, 'history_days' => $span, 'labels' => $labels, 'bucket' => $weekly ? 'week' : 'day'];
+
+        if ($nodes === []) {
+            return $meta;
+        }
+
+        $build = function (CarbonImmutable $start, CarbonImmutable $end) use ($nodes, $device, $visitor, $weekly, $count): array {
+            $bucket = $weekly ? "FLOOR(DATEDIFF('{$end->toDateString()}', date) / 7)" : 'DATEDIFF(date, \''.$start->toDateString().'\')';
+            $rows   = DB::table('kpi_daily_interests')
+                ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+                ->where('device', $device)->where('visitor_type', $visitor)
+                ->where(function ($query) use ($nodes): void {
+                    foreach (self::keysByDimension($nodes) as $dimension => $keys) {
+                        $query->orWhere(fn ($inner) => $inner->where('dimension', $dimension)->whereIn('dim_key', $keys));
+                    }
+                })
+                ->groupBy('dimension', 'dim_key')->groupByRaw($bucket)
+                ->selectRaw("dimension, dim_key, {$bucket} AS b, SUM(score) AS score")->get();
+
+            $out = [];
+
+            foreach ($rows as $row) {
+                $index = $weekly ? $count - 1 - (int) $row->b : (int) $row->b;
+
+                if ($index >= 0 && $index < $count) {
+                    $out[$row->dimension.':'.$row->dim_key][$index] = round((float) $row->score, 1);
+                }
+            }
+
+            return $out;
+        };
+
+        $current = $build($from, $to);
+        $past    = $ready ? $build($from->subDays(364), $to->subDays(364)) : [];
+
+        foreach ($nodes as &$node) {
+            $node['series'] = array_map(fn (int $i): float => $current[$node['id']][$i] ?? 0.0, range(0, $count - 1));
+
+            if ($ready) {
+                $node['series_ly'] = array_map(fn (int $i): float => $past[$node['id']][$i] ?? 0.0, range(0, $count - 1));
+            }
+        }
+        unset($node);
+
+        return $meta;
+    }
+
+    /**
+     * Interesele din topul perioadei anterioare care au ieșit din top: nu mai sunt noduri, dar nu trebuie să dispară pe tăcute.
+     *
+     * @param  array<string, array<string, mixed>>  $rows
+     * @param  array<string, array<string, mixed>>  $previous
+     * @param  list<array<string, mixed>>  $built
+     * @return list<array<string, mixed>>
+     */
+    private static function fadedNodes(string $dimension, int $limit, array $rows, array $previous, array $built): array
+    {
+        if ($previous === []) {
+            return [];
+        }
+
+        uasort($previous, fn (array $a, array $b): int => $b['score'] <=> $a['score']);
+
+        $shown     = array_column($built, 'key');
+        $prevTotal = array_sum(array_column($previous, 'score'));
+        $total     = array_sum(array_column($rows, 'score'));
+        $keys      = array_values(array_diff(array_slice(array_keys($previous), 0, $limit), $shown));
+        $labels    = self::labels($dimension, $keys);
+        $out       = [];
+
+        foreach ($keys as $key) {
+            if (! isset($labels[$key]) || $prevTotal <= 0 || $previous[$key]['score'] <= 0) {
+                continue;
+            }
+
+            $prevShare = $previous[$key]['score']                                / $prevTotal;
+            $share     = $total > 0 && isset($rows[$key]) ? $rows[$key]['score'] / $total : 0.0;
+
+            $out[] = [
+                'id'     => $dimension.':'.$key, 'dimension' => $dimension, 'key' => (string) $key, 'label' => $labels[$key]['label'],
+                'trend'  => round(($share - $prevShare) / $prevShare * 100, 1), 'previous_share' => round($prevShare, 4),
+                'weekly' => array_fill(0, self::WEEKS, 0.0), 'dropped' => true,
+            ];
+        }
+
+        usort($out, fn (array $a, array $b): int => $a['trend'] <=> $b['trend']);
+
+        return $out;
+    }
+
+    /**
+     * Cele mai mari scăderi: nodurile în scădere și cele ieșite din top, la un loc.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @param  list<array<string, mixed>>  $faded
+     * @return list<array<string, mixed>>
+     */
+    private static function fallingWithFaded(array $nodes, array $faded): array
+    {
+        $all = array_merge(
+            array_values(array_filter($nodes, fn (array $node): bool => $node['trend_status'] === 'down' && $node['trend'] !== null)),
+            $faded,
+        );
+        usort($all, fn (array $a, array $b): int => $a['trend'] <=> $b['trend']);
+
+        return array_map(fn (array $node): array => self::mover($node) + ['dropped' => (bool) ($node['dropped'] ?? false)], array_slice($all, 0, 5));
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @return array<string, mixed>
+     */
+    private static function mover(array $node): array
+    {
+        return ['id' => $node['id'], 'label' => $node['label'], 'trend' => $node['trend'], 'weekly' => $node['weekly']];
     }
 
     /**
@@ -520,27 +826,71 @@ final class InterestTrends
             return [];
         }
 
-        $sql = 'WITH u AS ('.$union->toSql().'),
-            sp AS (SELECT DISTINCT session_id, nk, product_id FROM u),
-            per AS (SELECT session_id, nk, SUM(weight) AS w FROM u GROUP BY session_id, nk),
-            ranked AS (SELECT per.*, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY w DESC, nk) AS rn FROM per)
-            SELECT a.nk AS a, b.nk AS b, COUNT(*) AS sessions FROM ranked a JOIN ranked b ON a.session_id = b.session_id AND a.nk < b.nk
-            WHERE a.rn <= ? AND b.rn <= ?
-              AND EXISTS (SELECT 1 FROM sp x WHERE x.session_id = a.session_id AND x.nk = a.nk
-                          AND NOT EXISTS (SELECT 1 FROM sp y WHERE y.session_id = x.session_id AND y.nk = b.nk AND y.product_id = x.product_id))
-              AND EXISTS (SELECT 1 FROM sp x WHERE x.session_id = b.session_id AND x.nk = b.nk
-                          AND NOT EXISTS (SELECT 1 FROM sp y WHERE y.session_id = x.session_id AND y.nk = a.nk AND y.product_id = x.product_id))
-            GROUP BY a.nk, b.nk HAVING COUNT(*) >= ? ORDER BY sessions DESC LIMIT 80';
+        $sql = 'WITH u AS ('.$union->toSql().')
+            SELECT session_id, nk, product_id, SUM(w) OVER (PARTITION BY session_id, nk) AS kw
+            FROM (SELECT session_id, nk, product_id, SUM(weight) AS w FROM u GROUP BY session_id, nk, product_id) g
+            ORDER BY session_id';
+
+        $pairs = [];
+        $keys  = [];
+        $cur   = null;
+
+        $flush = function () use (&$keys, &$pairs): void {
+            if (count($keys) >= 2) {
+                uksort($keys, fn ($x, $y): int => [-$keys[$x]['w'], $x] <=> [-$keys[$y]['w'], $y]);
+                $top = array_slice(array_keys($keys), 0, self::LINKS_PER_SESSION);
+                sort($top, SORT_STRING);
+
+                for ($i = 0, $n = count($top); $i < $n; $i++) {
+                    for ($j = $i + 1; $j < $n; $j++) {
+                        $a = $keys[$top[$i]];
+                        $b = $keys[$top[$j]];
+
+                        if (($a['null'] || array_diff_key($a['p'], $b['p']) !== []) && ($b['null'] || array_diff_key($b['p'], $a['p']) !== [])) {
+                            $pair         = $top[$i]."\t".$top[$j];
+                            $pairs[$pair] = ($pairs[$pair] ?? 0) + 1;
+                        }
+                    }
+                }
+            }
+
+            $keys = [];
+        };
 
         try {
-            $rows = DB::select($sql, array_merge($union->getBindings(), [self::LINKS_PER_SESSION, self::LINKS_PER_SESSION, self::LINK_MIN_SESSIONS]));
+            foreach (DB::cursor($sql, $union->getBindings()) as $row) {
+                if ($cur !== null && $row->session_id !== $cur) {
+                    $flush();
+                }
+
+                $cur              = $row->session_id;
+                $keys[$row->nk] ??= ['null' => false, 'p' => [], 'w' => (float) $row->kw];
+
+                if ($row->product_id === null) {
+                    $keys[$row->nk]['null'] = true;
+                } else {
+                    $keys[$row->nk]['p'][$row->product_id] = 1;
+                }
+            }
+
+            $flush();
         } catch (Throwable $e) {
             report($e);
 
             return [];
         }
 
-        return array_map(fn ($row): array => ['a' => (string) $row->a, 'b' => (string) $row->b, 'sessions' => (int) $row->sessions], $rows);
+        $pairs = array_filter($pairs, fn (int $sessions): bool => $sessions >= self::LINK_MIN_SESSIONS);
+        arsort($pairs);
+
+        $out = [];
+
+        foreach (array_slice($pairs, 0, 80, true) as $pair => $sessions) {
+            [$a, $b] = explode("\t", $pair);
+            $out[]   = ['a' => $a, 'b' => $b, 'sessions' => $sessions];
+        }
+
+        return $out;
     }
 
     /**
@@ -552,10 +902,7 @@ final class InterestTrends
         $picked = array_values(array_filter($nodes, fn (array $node): bool => $node['trend_status'] === $status && $node['trend'] !== null));
         usort($picked, fn (array $a, array $b): int => $status === 'up' ? $b['trend'] <=> $a['trend'] : $a['trend'] <=> $b['trend']);
 
-        return array_map(
-            fn (array $node): array => ['id' => $node['id'], 'label' => $node['label'], 'trend' => $node['trend'], 'weekly' => $node['weekly']],
-            array_slice($picked, 0, 5),
-        );
+        return array_map(fn (array $node): array => self::mover($node), array_slice($picked, 0, 5));
     }
 
     /**

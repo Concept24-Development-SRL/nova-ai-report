@@ -187,6 +187,16 @@ return [
     'interests' => [
         'min_sessions'  => env('NOVA_AI_REPORT_INTEREST_MIN_SESSIONS', 20),
         'cache_minutes' => 15,
+
+        // Praguri ale secțiunilor de detaliu (fiecare listă arată de ce e goală sub prag).
+        'table_min_sessions'   => 3,
+        'min_product_views'    => 20,
+        'min_list_impressions' => 50,
+        'min_term_searches'    => 3,
+        'min_page_views'       => 30,
+        'paths_min_sessions'   => 20,
+        'pairs_min_orders'     => 3,
+        'pairs_min_buyers'     => 10,
     ],
 
     /*

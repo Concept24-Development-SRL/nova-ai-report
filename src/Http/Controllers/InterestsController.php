@@ -23,8 +23,9 @@ class InterestsController extends Controller
             'days'    => ['nullable', 'integer', Rule::in(InterestTrends::DAYS)],
             'device'  => ['nullable', 'string', Rule::in(InterestTrends::DEVICES)],
             'visitor' => ['nullable', 'string', Rule::in(InterestTrends::VISITORS)],
+            'lite'    => ['nullable', 'boolean'],
         ]);
 
-        return response()->json(InterestTrends::overview((int) ($data['days'] ?? 30), $data['device'] ?? 'all', $data['visitor'] ?? 'all'));
+        return response()->json(InterestTrends::overview((int) ($data['days'] ?? 30), $data['device'] ?? 'all', $data['visitor'] ?? 'all', (bool) ($data['lite'] ?? false)));
     }
 }

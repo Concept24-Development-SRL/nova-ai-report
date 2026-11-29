@@ -15,7 +15,7 @@
                             :aria-pressed="String(days === p)" :class="{ 'is-on': days === p }" @click="days = p"
                         >{{ p }} zile</button>
                     </div>
-                    <div class="isf-chips" role="group" aria-label="Segment">
+                    <div v-if="!compact" class="isf-chips" role="group" aria-label="Segment">
                         <button
                             v-for="s in segments" :key="s.key" type="button" class="isf-chip"
                             :aria-pressed="String(segment === s.key)" :class="{ 'is-on': segment === s.key }" @click="segment = s.key"
@@ -24,174 +24,101 @@
                 </div>
             </header>
 
-            <form v-if="canAsk && !compact" class="isf-ask" @submit.prevent="submitAsk">
-                <span class="isf-orb" aria-hidden="true" />
-                <label for="isf-ask-input" class="isf-sr">Întreabă Atlas despre interese</label>
-                <input id="isf-ask-input" v-model="question" type="text" placeholder="Întreabă Atlas: ce interese cresc pe mobil săptămâna asta?">
-                <button type="submit" class="isf-btn">Întreabă</button>
-            </form>
-
             <div v-if="error" class="isf-state isf-state--error" role="alert">
-                <p>Nu am putut încărca interesele. {{ error }}</p>
+                <p>Nu am putut încărca interesele{{ error ? ': ' + error : '' }}.</p>
                 <button type="button" class="isf-btn" @click="load">Încearcă din nou</button>
             </div>
 
-            <div v-else-if="loading && !data" class="isf-skel" aria-busy="true" aria-label="Se încarcă">
+            <div v-else-if="loading && !data" class="isf-skel" aria-hidden="true">
                 <div class="isf-skel__tiles"><span v-for="i in 4" :key="i" /></div>
                 <div class="isf-skel__sphere" />
             </div>
 
             <div v-else-if="data && !data.enough_data" class="isf-state" role="status">
                 <span class="isf-orb isf-orb--lg" aria-hidden="true" />
-                <p>Sfera se umple când există cel puțin 20 de sesiuni în perioadă; datele vin din evenimentele măsurate pe site, agregate zilnic.</p>
+                <p>Sfera se umple când există cel puțin {{ data.min_sessions }} sesiuni în perioadă (acum: {{ data.totals.sessions }}); datele vin din evenimentele măsurate pe site, agregate zilnic. Alege o perioadă mai lungă sau revino când s-au strâns mai multe vizite.</p>
             </div>
 
             <template v-else-if="data">
-                <section class="isf-tiles" aria-label="Indicatori" :class="{ 'is-busy': loading }">
-                    <div v-for="k in tiles" :key="k.label" class="isf-tile">
-                        <span class="isf-tile__l">{{ k.label }}</span>
-                        <span class="isf-tile__v">{{ k.value }}</span>
+                <StorySection :story="data.story" :trend-ok="data.trend_ok" :min-sessions="data.min_sessions" :can-ask="canAsk" :compact="compact" :busy="loading" @select="focus" />
+
+                <section class="isf-sec" aria-label="Sfera și detaliul interesului" :class="{ 'is-busy': loading }">
+                    <header v-if="!compact" class="isf-sec__head">
+                        <h3 class="isf-h3">Sfera și detaliul interesului</h3>
+                        <p class="isf-small">Alege un interes din sferă ca să vezi evoluția, parcursul și produsele lui.</p>
+                    </header>
+                    <div class="isf-main" ref="mainEl">
+                        <section class="isf-stage" aria-label="Sfera interesului" ref="stage">
+                            <div class="isf-stage__top">
+                                <span class="isf-mono">{{ compact ? 'Click pe un interes ca să-l deschizi în Analist BI' : 'Trage ca s-o rotești · click pe un interes' }}</span>
+                                <div class="isf-legend">
+                                    <span><i class="isf-lg-up" />în creștere</span>
+                                    <span><i class="isf-lg-flat" />stabil</span>
+                                    <span><i class="isf-lg-down" />în scădere</span>
+                                    <span><i class="isf-ring" />nou</span>
+                                    <span><i class="isf-size" />mărime = interes</span>
+                                </div>
+                            </div>
+                            <canvas
+                                ref="canvas" class="isf-canvas" role="img"
+                                aria-label="Sfera intereselor: categorii, atribute și branduri; mărimea arată interesul, culoarea tendința"
+                                @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onLeave" @pointerleave="onLeave"
+                            />
+                            <div v-if="tip" class="isf-tip" :style="{ left: tip.x + 14 + 'px', top: tip.y + 14 + 'px' }">
+                                <strong>{{ tip.node.label }}</strong>
+                                <span>{{ dimLabel(tip.node.dimension) }} · interes {{ tip.node.interest }} · <b :class="trendClass(tip.node)">{{ fmtTrend(tip.node) }}</b></span>
+                            </div>
+                            <div class="isf-stage__bottom">
+                                <span>● mari: categorii</span><span>● medii: atribute</span><span>● mici: branduri</span><span v-if="!compact">arce: interese care apar împreună</span>
+                            </div>
+                            <ul class="isf-sr" aria-label="Lista intereselor">
+                                <li v-for="n in nodes" :key="n.id">{{ n.label }}, {{ dimLabel(n.dimension) }}, {{ fmtTrend(n) }}</li>
+                            </ul>
+                        </section>
+
+                        <aside v-if="!compact && sel" class="isf-side" aria-label="Detaliul interesului">
+                            <NodeDetail :sel="sel" :overview="data" :params="params" :related="related" :work-item="workItem" :color="rgbOf(sel).join(',')" @select="select" />
+                        </aside>
                     </div>
                 </section>
 
-                <div class="isf-main" :class="{ 'is-busy': loading }">
-                    <section class="isf-stage" aria-label="Sfera interesului" ref="stage">
-                        <div class="isf-stage__top">
-                            <span class="isf-mono">Trage ca s-o rotești · click pe un interes</span>
-                            <div class="isf-legend">
-                                <span><i class="isf-lg-up" />în creștere</span>
-                                <span><i class="isf-lg-flat" />stabil</span>
-                                <span><i class="isf-lg-down" />în scădere</span>
-                                <span><i class="isf-ring" />nou</span>
-                                <span><i class="isf-size" />mărime = interes</span>
-                            </div>
-                        </div>
-                        <canvas
-                            ref="canvas" class="isf-canvas" role="img"
-                            aria-label="Sfera intereselor: categorii, atribute și branduri; mărimea arată interesul, culoarea tendința"
-                            @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onLeave" @pointerleave="onLeave"
-                        />
-                        <div v-if="tip" class="isf-tip" :style="{ left: tip.x + 14 + 'px', top: tip.y + 14 + 'px' }">
-                            <strong>{{ tip.node.label }}</strong>
-                            <span>{{ dimLabel(tip.node.dimension) }} · interes {{ tip.node.interest }} · <b :class="trendClass(tip.node)">{{ fmtTrend(tip.node) }}</b></span>
-                        </div>
-                        <div class="isf-stage__bottom">
-                            <span>● mari: categorii</span><span>● medii: atribute</span><span>● mici: branduri</span><span>arce: interese care apar împreună</span>
-                        </div>
-                        <ul class="isf-sr" aria-label="Lista intereselor">
-                            <li v-for="n in nodes" :key="n.id">{{ n.label }}, {{ dimLabel(n.dimension) }}, {{ fmtTrend(n) }}</li>
-                        </ul>
-                    </section>
-
-                    <aside class="isf-side" aria-label="Detaliu și Atlas">
-                        <div v-if="sel" class="isf-card">
-                            <div class="isf-row">
-                                <h3 class="isf-h2">{{ sel.label }}</h3>
-                                <span :class="['isf-trend', trendClass(sel)]">{{ fmtTrend(sel) }}</span>
-                            </div>
-                            <span class="isf-mono">{{ capital(dimLabel(sel.dimension)) }} · ultimele {{ days }} zile</span>
-                            <svg viewBox="0 0 300 64" width="100%" height="64" role="img" aria-label="Evoluția interesului pe ultimele 12 săptămâni" preserveAspectRatio="none">
-                                <path :d="sparkPath(sel.weekly, 300, 64, true)" :fill="rgba(sel, 0.12)" stroke="none" />
-                                <path :d="sparkPath(sel.weekly, 300, 64)" fill="none" :stroke="rgba(sel, 1)" stroke-width="2" stroke-linejoin="round" />
-                            </svg>
-                            <div class="isf-stats">
-                                <div><span>Sesiuni</span><b>{{ fmtInt(sel.sessions) }}</b></div>
-                                <div><span>Vizitatori</span><b>{{ fmtInt(sel.visitors) }}</b></div>
-                                <div><span>Conversie</span><b>{{ fmtPct(sel.conversion) }}</b></div>
-                            </div>
-                            <div v-if="related.length" class="isf-rel">
-                                <span class="isf-small">Apare împreună cu</span>
-                                <div class="isf-rel__list">
-                                    <button v-for="r in related" :key="r.id" type="button" class="isf-chip isf-chip--sm" @click="select(r.id)">{{ r.label }}</button>
-                                </div>
-                            </div>
-                            <a v-if="sel.url" :href="sel.url" class="isf-link">Deschide în CMS</a>
-                        </div>
-
-                        <div v-if="insights.length" class="isf-insights">
-                            <h3 class="isf-h3">Atlas a observat</h3>
-                            <article v-for="(i, ix) in insights" :key="ix" class="isf-insight">
-                                <strong>{{ i.title }}</strong>
-                                <p>{{ i.detail }}</p>
-                                <div class="isf-insight__act">
-                                    <button v-if="canAsk && i.prompt" type="button" class="isf-btn" @click="ask(i.prompt)">Întreabă Atlas</button>
-                                    <a v-if="i.url" :href="i.url" class="isf-link">Deschide în CMS</a>
-                                </div>
-                            </article>
-                        </div>
-                    </aside>
-                </div>
-
-                <div class="isf-lists" :class="{ 'is-busy': loading }">
-                    <section class="isf-card" aria-label="Interes în creștere">
-                        <h3 class="isf-h3">Interes în creștere</h3>
-                        <p v-if="!rising.length" class="isf-small">Nicio creștere notabilă în perioada aleasă.</p>
-                        <ul v-else class="isf-trendlist">
-                            <li v-for="r in rising" :key="r.id">
-                                <button type="button" class="isf-trendrow" @click="select(r.id)">
-                                    <span class="isf-trendrow__l">{{ r.label }}</span>
-                                    <svg viewBox="0 0 80 24" width="80" height="24" aria-hidden="true"><path :d="sparkPath(r.weekly, 80, 24)" fill="none" :stroke="`rgb(${pal.up.join(',')})`" stroke-width="1.6" /></svg>
-                                    <span class="isf-trend is-up">{{ fmtSigned(r.trend) }}</span>
-                                </button>
-                            </li>
-                        </ul>
-                    </section>
-                    <section class="isf-card" aria-label="Interes în scădere">
-                        <h3 class="isf-h3">Interes în scădere</h3>
-                        <p v-if="!falling.length" class="isf-small">Nicio scădere notabilă în perioada aleasă.</p>
-                        <ul v-else class="isf-trendlist">
-                            <li v-for="r in falling" :key="r.id">
-                                <button type="button" class="isf-trendrow" @click="select(r.id)">
-                                    <span class="isf-trendrow__l">{{ r.label }}</span>
-                                    <svg viewBox="0 0 80 24" width="80" height="24" aria-hidden="true"><path :d="sparkPath(r.weekly, 80, 24)" fill="none" :stroke="`rgb(${pal.down.join(',')})`" stroke-width="1.6" /></svg>
-                                    <span class="isf-trend is-down">{{ fmtSigned(r.trend) }}</span>
-                                </button>
-                            </li>
-                        </ul>
-                    </section>
-                    <section v-if="!compact" class="isf-card" aria-label="Căutări fără rezultat">
-                        <h3 class="isf-h3">Căutări fără rezultat</h3>
-                        <p v-if="!noResults.length" class="isf-small">Nicio căutare fără rezultat în perioadă.</p>
-                        <ul v-else class="isf-nr">
-                            <li v-for="n in noResults" :key="n.term">
-                                <span>{{ n.term }}</span>
-                                <span class="isf-mono">{{ fmtInt(n.searches) }} căutări<template v-if="n.trend !== null && n.trend !== undefined"> · <b :class="n.trend >= 10 ? 'is-up' : (n.trend <= -10 ? 'is-down' : '')">{{ fmtSigned(n.trend) }}</b></template></span>
-                            </li>
-                        </ul>
-                    </section>
-                </div>
-
-                <section v-if="!compact && quad.dots.length" class="isf-card isf-matrix" aria-label="Interes față de conversie">
-                    <h3 class="isf-h3">Interes față de conversie</h3>
-                    <div class="isf-quad">
-                        <span class="isf-q isf-q--tl">Nișă eficientă: interes mic, conversie mare</span>
-                        <span class="isf-q isf-q--tr">Vedete</span>
-                        <span class="isf-q isf-q--bl">De revizuit</span>
-                        <span class="isf-q isf-q--br">Oportunitate: interes mare, conversie mică</span>
-                        <i class="isf-axis isf-axis--v" :style="{ left: quad.cx + '%' }" />
-                        <i class="isf-axis isf-axis--h" :style="{ top: quad.cy + '%' }" />
-                        <button
-                            v-for="d in quad.dots" :key="d.id" type="button" class="isf-qdot"
-                            :class="{ 'is-sel': d.id === selectedId }" :style="{ left: d.x + '%', top: d.y + '%', background: d.color }"
-                            :aria-label="d.aria" @click="select(d.id)"
-                            @mouseenter="quadTip = d" @mouseleave="quadTip = null" @focus="quadTip = d" @blur="quadTip = null"
-                        />
-                        <span v-if="quadTip" class="isf-qtip" :class="{ 'is-left': quadTip.x > 70, 'is-below': quadTip.y < 22 }" :style="{ left: quadTip.x + '%', top: quadTip.y + '%' }" aria-hidden="true">
-                            <strong>{{ quadTip.label }}</strong>
-                            <span>interes {{ quadTip.interest }} · conversie {{ quadTip.conv }}</span>
-                        </span>
-                        <span class="isf-quad__x">interes →</span>
-                        <span class="isf-quad__y">conversie →</span>
+                <template v-if="compact">
+                    <div v-if="insights.length" class="isf-insights">
+                        <article v-for="(i, ix) in insights" :key="ix" class="isf-insight">
+                            <div class="isf-insight__top"><strong>{{ i.title }}</strong><span v-if="i.tag" :class="['isf-tag', 'isf-tag--' + (i.tone || 'info')]">{{ i.tag }}</span></div>
+                            <p>{{ i.detail }}</p>
+                        </article>
                     </div>
-                </section>
+                    <TrendsSection :overview="data" :busy="loading" compact @select="openNode" />
+                </template>
+
+                <template v-else>
+                    <ActionSection :insights="data.insights" :params="params" :can-ask="canAsk" @select="focus" />
+                    <TrendsSection :overview="data" :busy="loading" @select="focus" />
+                    <SearchSection :params="params" />
+                    <SalesSection :overview="data" :params="params" :selected-id="selectedId" :color-of="colorOfId" @select="focus" />
+                    <AudienceSection :params="params" />
+                    <PathsSection :params="params" @select="focus" />
+                    <AllTable :params="params" @select="focus" />
+                </template>
             </template>
         </template>
     </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, reactive } from 'vue'
 import KpiUnavailable from './KpiUnavailable.vue'
+import StorySection from './interest/StorySection.vue'
+import NodeDetail from './interest/NodeDetail.vue'
+import ActionSection from './interest/ActionSection.vue'
+import TrendsSection from './interest/TrendsSection.vue'
+import SearchSection from './interest/SearchSection.vue'
+import SalesSection from './interest/SalesSection.vue'
+import AudienceSection from './interest/AudienceSection.vue'
+import PathsSection from './interest/PathsSection.vue'
+import AllTable from './interest/AllTable.vue'
+import { dimLabel, fmtTrend, trendClass, hasAtlas, novaUrl, fetchDetail } from './interest/format.js'
 
 const props = defineProps({ compact: { type: Boolean, default: false } })
 
@@ -199,6 +126,8 @@ const periods = [7, 30, 90]
 const segments = [
     { key: 'all', label: 'Toate', device: 'all', visitor: 'all' },
     { key: 'mobile', label: 'Mobil', device: 'mobile', visitor: 'all' },
+    { key: 'desktop', label: 'Desktop', device: 'desktop', visitor: 'all' },
+    { key: 'tablet', label: 'Tabletă', device: 'tablet', visitor: 'all' },
     { key: 'new', label: 'Noi', device: 'all', visitor: 'new' },
     { key: 'returning', label: 'Reveniți', device: 'all', visitor: 'returning' },
 ]
@@ -212,20 +141,27 @@ const unavailable = ref(false)
 const selectedId = ref(null)
 const hoverId = ref(null)
 const tip = ref(null)
-const question = ref('')
 const canvas = ref(null)
 const stage = ref(null)
+const mainEl = ref(null)
+const workItems = ref([])
 
-const hasAtlas = () => typeof window !== 'undefined' && !!window.C24VoiceAssistant && typeof window.C24VoiceAssistant.ask === 'function'
 const canAsk = ref(hasAtlas())
+
+/** Parametrii comuni ai secțiunilor de detaliu (reactivi: secțiunile se reîncarcă la schimbare). */
+const params = reactive({ days: 30, device: 'all', visitor: 'all' })
+watch([days, segment], () => {
+    const seg = segments.find(s => s.key === segment.value)
+    params.days = days.value
+    params.device = seg.device
+    params.visitor = seg.visitor
+})
 
 const nodes = computed(() => data.value?.nodes ?? [])
 const insights = computed(() => (data.value?.insights ?? []).slice(0, props.compact ? 2 : 6))
-const rising = computed(() => (data.value?.rising ?? []).slice(0, 5))
-const falling = computed(() => (data.value?.falling ?? []).slice(0, 5))
-const noResults = computed(() => (data.value?.no_results ?? []).slice(0, 8))
 const byId = computed(() => Object.fromEntries(nodes.value.map(n => [n.id, n])))
 const sel = computed(() => byId.value[selectedId.value] ?? null)
+const workItem = computed(() => workItems.value.find(w => w.id === selectedId.value) ?? null)
 const related = computed(() => {
     if (!sel.value) return []
     const out = []
@@ -236,25 +172,6 @@ const related = computed(() => {
     return out.sort((a, b) => b.w - a.w).slice(0, 8)
 })
 
-const tiles = computed(() => {
-    const t = data.value?.totals ?? {}
-    return [
-        { label: 'SESIUNI', value: fmtInt(t.sessions) },
-        { label: 'VIZITATORI', value: fmtInt(t.visitors) },
-        { label: 'CONVERSIE', value: fmtPct(t.conversion) },
-        { label: 'CĂUTĂRI FĂRĂ REZULTAT', value: fmtInt(t.no_results) },
-    ]
-})
-
-/* ---------- formatting ---------- */
-const nf = new Intl.NumberFormat('ro-RO')
-const fmtInt = v => (v === null || v === undefined ? '–' : nf.format(Math.round(v)))
-const fmtPct = v => (v === null || v === undefined ? '–' : (v * 100).toFixed(2).replace('.', ',') + '%')
-const fmtSigned = v => (v === null || v === undefined ? '–' : (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(Math.round(v)) + '%')
-const fmtTrend = n => (n.trend_status === 'new' ? 'nou' : fmtSigned(n.trend))
-const dimLabel = d => ({ category: 'categorie', attribute_value: 'atribut', brand: 'brand' }[d] ?? d)
-const capital = s => s.charAt(0).toUpperCase() + s.slice(1)
-const trendClass = n => ({ up: 'is-up', down: 'is-down' }[n.trend_status] ?? '')
 /* Paleta temei Nova (clasa `dark` pe <html>): nodurile, arcele și etichetele de pe canvas urmează tema, ca restul cardului. */
 const PALETTES = {
     light: { up: [217, 119, 6], down: [37, 99, 235], flat: [100, 116, 139], halo: [37, 99, 235], dust: [71, 85, 105], dustMax: 0.32, ground: [37, 99, 235],
@@ -267,14 +184,7 @@ const dark = ref(typeof document !== 'undefined' && isDark())
 const pal = computed(() => (dark.value ? PALETTES.dark : PALETTES.light))
 let themeObserver = null
 const rgbOf = n => ({ up: pal.value.up, down: pal.value.down }[n.trend_status] ?? pal.value.flat)
-const rgba = (n, a) => `rgba(${rgbOf(n).join(',')},${a})`
-
-function sparkPath(arr, w, h, area = false) {
-    const pts = (arr && arr.length > 1 ? arr : [0, 0]).map(Number)
-    const mn = Math.min(...pts), mx = Math.max(...pts), sp = mx - mn || 1
-    const d = pts.map((v, i) => `${i ? 'L' : 'M'}${(i * w / (pts.length - 1)).toFixed(1)} ${(h - 3 - (v - mn) / sp * (h - 6)).toFixed(1)}`).join(' ')
-    return area ? `${d} L${w} ${h} L0 ${h} Z` : d
-}
+const colorOfId = id => { const n = byId.value[id]; return n ? `rgb(${rgbOf(n).join(',')})` : `rgb(${pal.value.flat.join(',')})` }
 
 /* ---------- data ---------- */
 let reqId = 0
@@ -285,7 +195,7 @@ async function load() {
     const seg = segments.find(s => s.key === segment.value)
     try {
         const r = await Nova.request().get('/nova-vendor/nova-ai-report/kpi/interests', {
-            params: { days: days.value, device: seg.device, visitor: seg.visitor },
+            params: props.compact ? { days: days.value, lite: 1 } : { days: days.value, device: seg.device, visitor: seg.visitor },
         })
         if (id !== reqId) return
         if (r.data?.available === false) { unavailable.value = true; return }
@@ -302,37 +212,26 @@ async function load() {
 }
 watch([days, segment], load)
 
-function select(id) { selectedId.value = id }
+async function loadWork() {
+    if (props.compact) return
+    const r = await fetchDetail('work', params)
+    workItems.value = r?.items ?? []
+}
+watch(() => [params.days, params.device, params.visitor], loadWork)
 
-/* ---------- Atlas ---------- */
-function ask(q) { if (hasAtlas() && q) window.C24VoiceAssistant.ask(q) }
-function submitAsk() { const q = question.value.trim(); if (q) { ask(q); question.value = '' } }
+function select(id) { if (byId.value[id]) selectedId.value = id }
 
-/* ---------- quadrant ---------- */
-const quadTip = ref(null)
-const quad = computed(() => {
-    const m = data.value?.matrix ?? []
-    if (!m.length) return { dots: [], cx: 50, cy: 50 }
-    const ix = m.map(d => d.interest), cv = m.map(d => d.conversion ?? 0)
-    const [x0, x1] = [Math.min(...ix), Math.max(...ix)], [y0, y1] = [Math.min(...cv), Math.max(...cv)]
-    // margini lăsate pentru etichetele colțurilor (sus și jos), ca punctele extreme să nu le acopere
-    const sx = v => 8 + (x1 === x0 ? 0.5 : (v - x0) / (x1 - x0)) * 84
-    const sy = v => 84 - (y1 === y0 ? 0.5 : (v - y0) / (y1 - y0)) * 70
-    const avgConv = data.value?.totals?.conversion
-    const cx = sx((x0 + x1) / 2)
-    const cy = sy(typeof avgConv === 'number' && avgConv >= y0 && avgConv <= y1 ? avgConv : (y0 + y1) / 2)
-    return {
-        cx, cy,
-        dots: m.map(d => {
-            const n = byId.value[d.id]
-            return {
-                id: d.id, x: sx(d.interest), y: sy(d.conversion ?? 0), label: d.label, interest: d.interest, conv: fmtPct(d.conversion),
-                color: n ? rgba(n, 1) : `rgb(${pal.value.flat.join(',')})`,
-                aria: `${d.label}: interes ${d.interest}, conversie ${fmtPct(d.conversion)}`,
-            }
-        }),
-    }
-})
+/** Alege un interes din orice listă și urcă la sferă, ca detaliul să fie în ecran. */
+function focus(id) {
+    if (!byId.value[id]) return
+    selectedId.value = id
+    nextTick(() => { try { mainEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } catch (e) { /* ignorat */ } })
+}
+
+/** Cardul de pe tablou: deschide fila „Interese” cu interesul în față. */
+function openNode(id) {
+    window.location.href = novaUrl('/nova-ai-report?tab=interests&node=' + encodeURIComponent(id))
+}
 
 /* ---------- sphere layout ---------- */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
@@ -510,18 +409,25 @@ function onMove(e) {
 function onUp(e) {
     const d = drag
     drag = null
-    if (d && !d.moved) { const h = hit(e); if (h.id) selectedId.value = h.id }
+    if (d && !d.moved) { const h = hit(e); if (h.id) { if (props.compact) openNode(h.id); else selectedId.value = h.id } }
 }
 function onLeave() { drag = null; hoverId.value = null; tip.value = null }
 
 watch(data, async () => { await nextTick(); syncLoop(); if (canvas.value && 'IntersectionObserver' in window && !io) { io = new IntersectionObserver(en => { visible = en[0].isIntersecting; syncLoop() }); io.observe(canvas.value) } })
 watch(canvas, el => { if (!el && io) { io.disconnect(); io = null } })
 
+function initialNode() {
+    try { return new URLSearchParams(window.location.search).get('node') } catch (e) { return null }
+}
+
 onMounted(() => {
     themeObserver = new MutationObserver(() => { dark.value = isDark(); if (!running) draw() })
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     document.addEventListener('visibilitychange', onVis)
-    load()
+    const wanted = props.compact ? null : initialNode()
+    if (wanted) selectedId.value = wanted
+    load().then(() => { if (wanted && byId.value[wanted]) focus(wanted) })
+    loadWork()
 })
 onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVis)
@@ -633,7 +539,12 @@ onBeforeUnmount(() => {
 .isf-qdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border-radius: 50%; border: 0; }
 .isf-qdot::before { content: ''; position: absolute; inset: -15px; }
 .isf-qdot.is-sel { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--isf-strong); }
-@media (max-width: 1000px) {
+@media (min-width: 1024px) {
+    .isf:not(.isf--compact) .isf-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    .isf:not(.isf--compact) .isf-stage, .isf:not(.isf--compact) .isf-side { flex: none; width: auto; }
+    .isf:not(.isf--compact) .isf-stats--4 b { white-space: nowrap; }
+}
+@media (max-width: 1023px) {
     .isf-main { flex-direction: column; } .isf-stage { flex: none; width: 100%; }
     .isf-side { flex: none; width: 100%; }
 }
@@ -645,6 +556,109 @@ onBeforeUnmount(() => {
     .isf-stage__bottom { display: none; }
     .isf-stage__top { position: static; padding: 12px 14px 0; }
     .isf-ask { flex-wrap: wrap; padding-left: 10px; }
+}
+
+/* ---- Sfera interesului, secțiunile filei (v2) ---- */
+.isf, .isf-sec, .isf-card { min-width: 0; }
+.isf-sec { display: flex; flex-direction: column; gap: 14px; }
+.isf-sec__head { display: flex; flex-direction: column; gap: 2px; }
+.isf-sec__body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.isf-sec .isf-sec { padding: 16px; background: var(--isf-panel); border: 1px solid var(--isf-line); border-radius: 18px; }
+.isf-h4 { font-family: var(--isf-font-head); font-size: 14px; font-weight: 600; color: var(--isf-strong); margin: 0; }
+.isf-h5 { font-size: 12px; font-weight: 600; color: var(--isf-mut); margin: 0; }
+.isf-sec > .isf-sec:first-of-type { margin-top: 0; }
+.isf-note { padding: 10px 14px; border: 1px solid var(--isf-insight-line); background: var(--isf-insight-1); border-radius: 12px; font-size: 13px; color: var(--isf-mut); }
+.isf-skel__line { height: 64px; border-radius: 12px; background: linear-gradient(90deg, var(--isf-panel-2), var(--isf-line), var(--isf-panel-2)); background-size: 200% 100%; animation: isf-sh 1.4s linear infinite; }
+.isf-tiles--story { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
+.isf-tile--btn { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.isf-tile--btn:hover { border-color: var(--isf-accent-line); }
+.isf-tile__v { overflow-wrap: anywhere; }
+.isf-tile__s { font-size: 12px; color: var(--isf-mut); overflow-wrap: anywhere; }
+.isf-tile__s b { font-weight: 600; }
+.isf-story { display: flex; flex-direction: column; gap: 12px; }
+.isf-gallery { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--isf-panel); border: 1px solid var(--isf-line-2); border-radius: 16px; }
+.isf-gallery__links { display: flex; flex-wrap: wrap; gap: 6px; }
+.isf-gallery__links a { text-decoration: none; display: inline-flex; align-items: center; }
+.isf-tag { display: inline-flex; align-items: center; align-self: flex-start; min-height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--isf-line-2); background: var(--isf-panel-2); color: var(--isf-mut); white-space: nowrap; margin: 0; }
+.isf-tag--warn { color: var(--isf-warm); border-color: var(--isf-insight-line); background: var(--isf-insight-1); }
+.isf-tag--bad { color: var(--isf-bad); border-color: var(--isf-bad); background: transparent; }
+.isf-tag--info { color: var(--isf-cool); border-color: var(--isf-accent-line); background: var(--isf-accent-soft); }
+.isf-btn--link { display: inline-flex; align-items: center; text-decoration: none; }
+.isf-btn--ghost { background: transparent; border-color: var(--isf-line-2); color: var(--isf-mut); }
+.isf-btn:disabled { opacity: .6; cursor: default; }
+.isf-insight__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.isf-interp { font-size: 13px; color: var(--isf-text); padding: 10px 12px; background: var(--isf-panel-2); border: 1px solid var(--isf-line); border-radius: 12px; }
+.isf-stats--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.isf-stats--4 b { font-size: 15px; overflow-wrap: anywhere; }
+.isf-node { gap: 12px; }
+.isf-funnel { display: flex; flex-direction: column; gap: 6px; }
+.isf-funnel__row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 4.5rem; gap: 4px 10px; align-items: center; font-size: 13px; }
+.isf-funnel__row b { text-align: right; font-variant-numeric: tabular-nums; color: var(--isf-strong); }
+.isf-funnel__bar { height: 10px; border-radius: 6px; background: var(--isf-panel-2); border: 1px solid var(--isf-line); overflow: hidden; }
+.isf-funnel__bar i { display: block; height: 100%; background: var(--isf-accent); border-radius: 6px; }
+.isf-funnel__r { grid-column: 2 / 4; margin-top: -2px; }
+.isf-tablewrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--isf-line); border-radius: 12px; }
+.isf-table { width: 100%; border-collapse: collapse; font-size: 13px; background: transparent; }
+.isf-table th, .isf-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--isf-line); vertical-align: top; }
+.isf-table th { font-size: 12px; font-weight: 600; color: var(--isf-mut-2); background: var(--isf-panel-2); white-space: nowrap; }
+.isf-table tr:last-child td { border-bottom: 0; }
+.isf-table .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.isf-table th button { background: transparent; border: 0; padding: 0; color: inherit; font-weight: 600; font-size: 12px; }
+.isf-table small { color: var(--isf-mut-2); }
+.isf-table .isf-totalrow td { font-weight: 600; background: var(--isf-panel-2); }
+.isf-clickrow { cursor: pointer; }
+.isf-clickrow:hover { background: var(--isf-hover); }
+.isf .is-down-bad { color: var(--isf-bad); font-weight: 600; }
+.isf-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.isf-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.isf-selectlabel { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--isf-mut-2); }
+.isf-lc__plot { position: relative; height: 110px; }
+.isf-lc__plot svg { width: 100%; height: 100%; display: block; }
+.isf-lc__cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--isf-line-2); pointer-events: none; }
+.isf-lc__tip { position: absolute; top: 4px; transform: translateX(10px); z-index: 3; pointer-events: none; display: flex; flex-direction: column; padding: 6px 10px; border-radius: 8px; background: var(--isf-tip); border: 1px solid var(--isf-line-2); font-size: 12px; color: var(--isf-mut); white-space: nowrap; }
+.isf-lc__tip.is-left { transform: translateX(calc(-100% - 10px)); }
+.isf-lc__tip strong { color: var(--isf-strong); }
+.isf-lc__axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--isf-mut-2); }
+.isf-heat { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; padding-bottom: 4px; }
+.isf-heat__row, .isf-heat__hours { display: grid; grid-template-columns: 2.4rem repeat(24, minmax(12px, 1fr)); gap: 2px; align-items: center; min-width: 420px; }
+.isf-heat__row i { height: 16px; border-radius: 3px; background: var(--isf-accent); }
+.isf-heat__d, .isf-heat__hours span { font-size: 11px; color: var(--isf-mut-2); }
+.isf-heat__hours { grid-template-columns: 2.4rem repeat(24, minmax(12px, 1fr)); }
+.isf-heat__hours::before { content: ''; }
+.isf-bar { display: grid; grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr) 3rem; gap: 2px 10px; align-items: center; font-size: 13px; padding: 3px 0; }
+.isf-bar__t { height: 8px; border-radius: 5px; background: var(--isf-panel-2); border: 1px solid var(--isf-line); overflow: hidden; }
+.isf-bar__t i { display: block; height: 100%; background: var(--isf-accent); }
+.isf-bar b { text-align: right; font-variant-numeric: tabular-nums; }
+.isf-bar__s { grid-column: 2 / 4; }
+.isf-nr-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--isf-line); font-size: 13px; }
+.isf-duo { display: grid; grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+.isf-duo__bars { display: flex; flex-direction: column; gap: 3px; }
+.isf-duo__bar { display: flex; align-items: center; gap: 8px; height: 10px; }
+.isf-duo__bar b { font-size: 11px; font-weight: 600; color: var(--isf-mut); min-width: 2.2rem; }
+.isf-duo__bar i, .isf-legend2 i { display: inline-block; height: 8px; border-radius: 4px; }
+.isf-duo__bar i.is-interest, .isf-legend2 i.is-interest { background: var(--isf-accent); }
+.isf-duo__bar i.is-revenue, .isf-legend2 i.is-revenue { background: var(--isf-up); }
+.isf-legend2 i { width: 14px; margin: 0 4px 0 10px; }
+.isf-paths { display: flex; flex-direction: column; gap: 8px; }
+.isf-path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--isf-line); font-size: 13px; }
+.isf-path__next { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.isf-path__pair b { color: var(--isf-strong); }
+.isf-fadedrow { display: flex; justify-content: space-between; gap: 10px; padding: 8px; border-bottom: 1px solid var(--isf-line); }
+.isf-trendrow small { color: var(--isf-mut-2); }
+.isf-trendrow:disabled { cursor: default; }
+.isf-qlabel { position: absolute; transform: translate(10px, -50%); font-size: 11px; color: var(--isf-mut); pointer-events: none; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.isf-qlabel.is-left { transform: translate(calc(-100% - 10px), -50%); }
+.isf-opps { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.isf-opps .isf-nr li { cursor: pointer; }
+.isf--compact .isf-lists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .isf-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .isf-tiles--story { grid-template-columns: repeat(2, minmax(0, 1fr)); } .isf-stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+    .isf-funnel__row { grid-template-columns: 6.5rem minmax(0, 1fr) 3.5rem; }
+    .isf-bar, .isf-duo { grid-template-columns: minmax(4.5rem, 6.5rem) minmax(0, 1fr); }
+    .isf-bar b { grid-column: 2; text-align: left; }
+    .isf-sec .isf-sec { padding: 12px; }
+    .isf--compact .isf-lists { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .isf *, .isf *::before { animation: none !important; transition: none !important; } }
 </style>

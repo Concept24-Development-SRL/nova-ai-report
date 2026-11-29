@@ -3,6 +3,7 @@
    Fontul e cel al CMS-ului (Nova): nu se încarcă alt font; ierarhia vine din mărime, grosime și litere mari.
    --------------------------------------------------------------------------------------------------------------- */
 .isf, .nar-k {
+    --isf-bad: #B91C1C;
     --isf-font-head: inherit; --isf-font-mono: inherit;
     --isf-bg1: #F8FAFC; --isf-bg2: #FFFFFF; --isf-panel: #FFFFFF; --isf-panel-2: #F1F5F9; --isf-line: #E2E8F0; --isf-line-2: #CBD5E1;
     --isf-text: #0F172A; --isf-strong: #0F172A; --isf-mut: #475569; --isf-mut-2: #64748B; --isf-warm: #B45309; --isf-cool: #1D4ED8;
@@ -11,6 +12,7 @@
     --isf-insight-1: rgba(217,119,6,.10); --isf-insight-line: #FCD34D; --isf-err: #B91C1C; --isf-up: #D97706; --isf-down: #2563EB; --isf-flat: #64748B;
     --isf-shadow: 0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.08); }
 .dark .isf, .dark .nar-k {
+    --isf-bad: #FFB4A8;
     --isf-bg1: #060A13; --isf-bg2: #0E1A33; --isf-panel: rgba(13,21,38,.9); --isf-panel-2: #0A1120; --isf-line: #1F2B44; --isf-line-2: #2A3A57;
     --isf-text: #E6EDF7; --isf-strong: #FFFFFF; --isf-mut: #9FB0C9; --isf-mut-2: #8EA3C2; --isf-warm: #F5C46B; --isf-cool: #8CC4FF;
     --isf-accent: #4EA8FF; --isf-accent-soft: #163563; --isf-accent-line: #3A6FB8; --isf-link: #7DB8FF; --isf-link-h: #B7D7FF;
