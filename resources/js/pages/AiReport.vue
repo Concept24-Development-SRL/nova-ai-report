@@ -80,6 +80,7 @@ import PagesTab from '../components/tabs/PagesTab.vue'
 import EventsTab from '../components/tabs/EventsTab.vue'
 import FunnelsTab from '../components/tabs/FunnelsTab.vue'
 import RetentionTab from '../components/tabs/RetentionTab.vue'
+import InterestsTab from '../components/tabs/InterestsTab.vue'
 import BiAgentTab from '../components/tabs/BiAgentTab.vue'
 
 const today = dayjs()
@@ -90,7 +91,7 @@ const dateRange = ref({
     compareTo:   today.subtract(30, 'day').format('YYYY-MM-DD'),
 })
 
-const KPI_TABS = new Set(['overview', 'realtime', 'sales', 'traffic', 'acquisition', 'pages', 'ux', 'events', 'products', 'search', 'funnels'])
+const KPI_TABS = new Set(['overview', 'realtime', 'sales', 'traffic', 'acquisition', 'pages', 'ux', 'events', 'products', 'search', 'funnels', 'interests'])
 
 const allTabs = [
     { key: 'bi-agent',  label: 'Chat BI',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
@@ -104,6 +105,7 @@ const allTabs = [
     { key: 'events',    label: 'Events',    icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' },
     { key: 'products',  label: 'Products',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>' },
     { key: 'search',    label: 'Search analytics',    icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' },
+    { key: 'interests', label: 'Interese', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>' },
     { key: 'retention', label: 'Retention', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>' },
     { key: 'funnels',   label: 'Funnels',   icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>' },
 ]
@@ -111,7 +113,8 @@ const allTabs = [
 const hasKpiTables = ref(true)
 const tabs = computed(() => hasKpiTables.value ? allTabs : allTabs.filter(t => !KPI_TABS.has(t.key)))
 
-const activeTab = ref('bi-agent')
+const initialTab = new URLSearchParams(window.location.search).get('tab')
+const activeTab = ref(allTabs.some(t => t.key === initialTab) ? initialTab : 'bi-agent')
 
 const tabComponents = {
     'bi-agent': BiAgentTab,
@@ -127,6 +130,7 @@ const tabComponents = {
     search: SearchTab,
     retention: RetentionTab,
     funnels: FunnelsTab,
+    interests: InterestsTab,
 }
 
 const currentTabComponent = computed(() => tabComponents[activeTab.value])
@@ -150,7 +154,7 @@ const effectiveRange = computed(() => {
 // Bara apare doar pe tab-urile unde segmentele chiar filtrează datele (owner: fără bară dezactivată pe rest).
 const showSegments = computed(() => scope.value !== 'none')
 watch(activeTab, (key) => { segment.tab = key }, { immediate: true })
-const showDateRange = computed(() => !['bi-agent', 'realtime'].includes(activeTab.value))
+const showDateRange = computed(() => !['bi-agent', 'realtime', 'interests'].includes(activeTab.value))
 const activeTabLabel = computed(() => tabs.find(t => t.key === activeTab.value)?.label ?? '')
 
 // ─── OpenRouter credits ──────────────────────────────────────────────────────

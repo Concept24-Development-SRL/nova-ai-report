@@ -6,6 +6,7 @@ use Concept24\NovaAiReport\Http\Controllers\ConversationController;
 use Concept24\NovaAiReport\Http\Controllers\EventsController;
 use Concept24\NovaAiReport\Http\Controllers\ExportController;
 use Concept24\NovaAiReport\Http\Controllers\FunnelsController;
+use Concept24\NovaAiReport\Http\Controllers\InterestsController;
 use Concept24\NovaAiReport\Http\Controllers\OverviewController;
 use Concept24\NovaAiReport\Http\Controllers\PagesController;
 use Concept24\NovaAiReport\Http\Controllers\ProductsController;
@@ -66,6 +67,8 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
     Route::get('/events/detail', [EventsController::class, 'detail']);
 
     Route::get('/segments/options', [SegmentsController::class, 'options']);
+
+    Route::get('/kpi/interests', [InterestsController::class, 'show']);
 });
 
 /* Retenția: partea clienți (din comenzi) funcționează și cu modulul Kpi oprit; partea vizitatori verifică singură kpi_sessions. */

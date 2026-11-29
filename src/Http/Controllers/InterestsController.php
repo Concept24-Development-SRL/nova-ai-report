@@ -1,0 +1,30 @@
+<?php
+
+namespace Concept24\NovaAiReport\Http\Controllers;
+
+use App\Support\AiReportAccess;
+use Concept24\NovaAiReport\Support\InterestTrends;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
+
+/**
+ * „Sfera interesului”: nodurile, trendurile, arcele și constatările pe ultimele N zile încheiate (vezi InterestTrends).
+ * Accesul se reverifică aici (Super Admin sau `ai-report:access`), peste middleware-ul uneltei.
+ */
+class InterestsController extends Controller
+{
+    public function show(Request $request): JsonResponse
+    {
+        abort_unless(! class_exists(AiReportAccess::class) || AiReportAccess::allowed($request->user()), 403);
+
+        $data = $request->validate([
+            'days'    => ['nullable', 'integer', Rule::in(InterestTrends::DAYS)],
+            'device'  => ['nullable', 'string', Rule::in(InterestTrends::DEVICES)],
+            'visitor' => ['nullable', 'string', Rule::in(InterestTrends::VISITORS)],
+        ]);
+
+        return response()->json(InterestTrends::overview((int) ($data['days'] ?? 30), $data['device'] ?? 'all', $data['visitor'] ?? 'all'));
+    }
+}

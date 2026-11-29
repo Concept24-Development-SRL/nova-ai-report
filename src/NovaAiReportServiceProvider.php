@@ -40,6 +40,8 @@ class NovaAiReportServiceProvider extends ServiceProvider
         ], 'nova-ai-report-migrations');
 
         Nova::serving(function () {
+            NovaAiReport::registerAssets();
+
             $locale = app()->getLocale();
             $path   = __DIR__."/../resources/lang/{$locale}.json";
             if (! file_exists($path)) {

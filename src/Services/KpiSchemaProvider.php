@@ -26,7 +26,7 @@ class KpiSchemaProvider
         'kpi_events', 'kpi_sessions', 'kpi_event_definitions',
         'kpi_daily_sales', 'kpi_daily_traffic', 'kpi_daily_ux',
         'kpi_daily_products', 'kpi_daily_funnels',
-        'kpi_daily_pages', 'kpi_daily_events', 'kpi_campaign_costs', 'kpi_abandoned_carts',
+        'kpi_daily_pages', 'kpi_daily_events', 'kpi_daily_interests', 'kpi_campaign_costs', 'kpi_abandoned_carts',
         'kpi_weekly_rollups', 'kpi_monthly_rollups',
     ];
 
@@ -405,6 +405,7 @@ GROUP BY banda HAVING vizualizari >= 5 ORDER BY clickuri / vizualizari ASC, vizu
 - **Nu aduna `users` / `sessions` pe mai multe zile** — un vizitator care revine apare în fiecare zi. Pentru utilizatori distincți pe o perioadă: `COUNT(DISTINCT cookie_id)` din `kpi_events` (`event_name = 'page_view'`, pe calea respectivă). Timp mediu de implicare = `SUM(engagement_seconds)` / utilizatori distincți. Rata de respingere = `SUM(bounces)` / `SUM(entrances)`. % derulare = `SUM(scroll_75)` / `SUM(views)`.
 - **Performanța unui landing page**: `kpi_daily_pages` pentru vizualizări, intrări, respingere, derulare, clickuri și venit; benzile de conținut ale paginii din `kpi_events` (`band_view` / `band_click` cu `page_url` = calea, grupate pe `params->>'$.block_id'`).
 - **`kpi_daily_events`** (zi × `event_name`): `occurrences`, `sessions` (sesiuni distincte în zi) — trendul oricărui eveniment; utilizatorii distincți tot din brut.
+- **`kpi_daily_interests`** (zi × `dimension` × `dim_key` × `device` × `visitor_type`): interesele vizitatorilor, doar totaluri anonime. `dimension` = `category` (`dim_key` = id din `site_categories`), `brand` (id din `site_brands`), `attribute_value` (id din `site_attributes_values`, doar atribute filtrabile) sau `search` (`dim_key` = sha1 al termenului, `label` = termenul, doar termeni cu cel puțin 2 sesiuni pe zi). `device` ∈ `all|desktop|mobile|tablet|unknown`, `visitor_type` ∈ `all|new|returning|unknown`: **filtrează mereu pe câte o pereche** (de obicei `device = 'all' AND visitor_type = 'all'`), rândurile `all` sunt calculate separat, nu sunt suma segmentelor. Măsuri care se adună pe zile: `score` (scor ponderat: vizualizare 1, wishlist 3, coș 5, comandă 10 o dată pe comandă și cheie, filtru 2, căutare 2; valorile de atribut au jumătate de pondere), `views`, `carts`, `wishlist`, `purchases` (comenzi distincte), `sessions` (sesiuni distincte **în ziua respectivă**: nu le aduna ca vizitatori unici pe perioadă), `searches`, `no_results`. Interesul = cota din `SUM(score)` a dimensiunii; trendul = schimbarea cotei față de perioada anterioară, pe zile încheiate.
 - **`kpi_campaign_costs`** (importate de echipă din Google Ads / Meta etc.): cost pe (`date`, `source`, `campaign`) + `currency`, `impressions`, `clicks`. Se leagă de sesiuni prin `kpi_sessions.source` + `kpi_sessions.campaign` (= `utm_source` / `utm_campaign`, fără diferență de majuscule). **ROAS** = venitul sesiunilor campaniei / cost; **cost per comandă** = cost / comenzi. Calculează-le doar când costul e în moneda magazinului (RON) — altfel spune că monedele diferă și nu da un raport. Costurile nu se pot împărți pe dispozitiv sau tip de vizitator.
 
 ```sql

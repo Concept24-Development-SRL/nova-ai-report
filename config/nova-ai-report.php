@@ -133,7 +133,7 @@ return [
             'kpi_events', 'kpi_sessions', 'kpi_event_definitions',
             'kpi_daily_sales', 'kpi_daily_traffic', 'kpi_daily_ux',
             'kpi_daily_products', 'kpi_daily_funnels',
-            'kpi_daily_pages', 'kpi_daily_events', 'kpi_campaign_costs',
+            'kpi_daily_pages', 'kpi_daily_events', 'kpi_daily_interests', 'kpi_campaign_costs',
             'kpi_weekly_rollups', 'kpi_monthly_rollups',
             'kpi_webvitals', 'kpi_customer_rfm',
             'site_orders', 'site_orders_items',
@@ -161,6 +161,18 @@ return [
     |--------------------------------------------------------------------------
     */
     'log_usage' => env('NOVA_AI_REPORT_LOG_USAGE', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sfera interesului (fila „Interese” și cardul de pe tabloul principal)
+    |--------------------------------------------------------------------------
+    | min_sessions: sub atâtea sesiuni într-o perioadă sfera arată ecranul explicativ, iar trendul nu se calculează.
+    | cache_minutes: cât se ține răspunsul InterestTrends (perioadele se calculează pe zile încheiate, deci e stabil).
+    */
+    'interests' => [
+        'min_sessions'  => env('NOVA_AI_REPORT_INTEREST_MIN_SESSIONS', 20),
+        'cache_minutes' => 15,
+    ],
 
     /*
     |--------------------------------------------------------------------------
