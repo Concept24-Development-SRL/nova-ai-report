@@ -37,6 +37,12 @@
                     <div><dt>{{ t('Source') }}</dt><dd>{{ p.source || '–' }}</dd></div>
                     <div><dt>{{ t('County') }}</dt><dd>{{ p.region || '–' }}</dd></div>
                 </dl>
+                <div v-if="p.tags?.length" class="isf-cp-tags" data-testid="customer-tags">
+                    <h4 class="isf-h4">{{ t('Interest tags') }}</h4>
+                    <span class="isf-cs-seg__c">
+                        <span v-for="tag in p.tags" :key="tag.id" class="isf-chip isf-chip--sm" :style="tag.color ? { borderColor: tag.color } : null">{{ tag.name }}</span>
+                    </span>
+                </div>
                 <div class="isf-cp-grid">
                     <div v-if="sphere" class="isf-cp-sphere">
                         <InterestSphere compact :preset="sphere" />
@@ -160,6 +166,7 @@ onMounted(load)
 .isf-cp-consent.is-yes { border-color: var(--isf-accent-line); background: var(--isf-accent-soft); }
 .isf-cp-consent.is-no { border-color: var(--isf-insight-line); background: var(--isf-insight-1); }
 .isf-cp-note { margin: 0; }
+.isf-cp-tags { margin: 4px 0 12px; }
 .isf-cp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .isf-cp-sphere { min-width: 0; }
 .isf-cp-facts { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

@@ -40,6 +40,22 @@
                             </div>
                         </div>
 
+                        <template v-if="data.tags?.length">
+                            <h4 class="isf-h4">{{ t('Interest tags') }}</h4>
+                            <div class="isf-tablewrap" data-testid="customers-tags">
+                                <table class="isf-table">
+                                    <thead><tr><th>{{ t('Tag') }}</th><th class="is-num">{{ t('Customers') }}</th><th class="is-num">{{ t('With personal-use consent') }}</th></tr></thead>
+                                    <tbody>
+                                        <tr v-for="tag in data.tags" :key="tag.id">
+                                            <td>{{ tag.name }}</td>
+                                            <td class="is-num">{{ fmtInt(tag.customers) }}</td>
+                                            <td class="is-num">{{ cellInt(tag.with_consent) }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+
                         <h4 class="isf-h4">{{ t('Main interests per segment') }}</h4>
                         <p class="isf-small">{{ t('Pick an interest to see how many customers have it and how many allow personal use.') }}</p>
                         <div v-for="(items, seg) in data.top_interests_by_segment" :key="seg" class="isf-cs-seg">
