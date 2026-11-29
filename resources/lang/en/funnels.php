@@ -2,11 +2,14 @@
 
 return [
     'funnels' => [
-        'checkout'            => 'Checkout',
-        'product_to_purchase' => 'Product → Purchase',
-        'search_to_cart'      => 'Search → Cart',
-        'assistant_to_cart'   => 'AI Assistant → Cart',
-        'category_to_cart'    => 'Category → Cart',
+        'visit_to_purchase'     => 'Visit → Purchase',
+        'checkout'              => 'Cart → Purchase',
+        'product_to_purchase'   => 'Product page → Purchase',
+        'search_to_purchase'    => 'Search → Purchase',
+        'category_to_cart'      => 'Category → Cart',
+        'band_to_cart'          => 'Content bands → Cart',
+        'signup'                => 'New account',
+        'assistant_to_purchase' => 'AI Assistant → Purchase',
     ],
     'steps' => [
         'begin_checkout'      => 'Checkout started',
@@ -23,6 +26,13 @@ return [
         'search_performed'    => 'Search performed',
         'assistant_click'     => 'AI assistant click',
         'search_result_click' => 'Search result click',
+        'view_cart'           => 'Cart viewed',
+        'page_view'           => 'Page view',
+        'band_view'           => 'Band viewed',
+        'band_click'          => 'Band click',
+        'sign_up_started'     => 'Registration form shown',
+        'sign_up'             => 'Account created',
+        'assistant_opened'    => 'Assistant opened',
     ],
     'empty' => 'No data for this period.',
 ];

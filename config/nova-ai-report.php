@@ -11,6 +11,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Funnels tab: display order
+    |--------------------------------------------------------------------------
+    | Funnel keys in the order the "Funnels" tab shows them. Funnels not listed
+    | come last, alphabetically. Rows of funnels no longer defined by the app
+    | (and not listed here) are still returned if they have data in the period.
+    */
+    'funnels' => [
+        'order' => [
+            'visit_to_purchase', 'checkout', 'product_to_purchase', 'search_to_purchase',
+            'category_to_cart', 'band_to_cart', 'signup', 'assistant_to_purchase',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Default Compare Mode
     |--------------------------------------------------------------------------
     | Supported: "previous_period", "previous_year"

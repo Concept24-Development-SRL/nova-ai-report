@@ -1006,6 +1006,8 @@
 .nar-k :where(.space-y-6) > :where(* + *),
 .nar-k :where(.nar-panel + .nar-panel),
 .nar-k :where(section + section) { margin-top: 16px; }
+/* În grile distanța o dă gap-ul: fără margine, altfel al doilea card din primul rând coboară cu 16px. */
+.nar-k :where(.nar-grid-2, .grid) > * { margin-top: 0; }
 .nar-card-title { font-family: var(--isf-font-head); font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--isf-strong); }
 
 /* Plăcile de indicatori (aspectul plăcilor din Interese) */

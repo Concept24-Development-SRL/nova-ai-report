@@ -80,6 +80,8 @@ class FunnelsController extends Controller
     /**
      * Aggregate funnel data for a date range.
      *
+     * Funnels come in the order of `nova-ai-report.funnels.order` (unknown ones last, alphabetically).
+     *
      * Groups by funnel_name + step_order + step_name, summing entered/completed
      * and recomputing drop_off_rate as weighted average.
      *
@@ -118,6 +120,9 @@ class FunnelsController extends Controller
                 'drop_off_rate' => $dropOffRate,
             ];
         }
+
+        $order = array_flip(array_values((array) config('nova-ai-report.funnels.order', [])));
+        uksort($grouped, fn (string $a, string $b): int => [$order[$a] ?? PHP_INT_MAX, $a] <=> [$order[$b] ?? PHP_INT_MAX, $b]);
 
         return array_values(array_map(
             fn (string $funnelName, array $steps) => [

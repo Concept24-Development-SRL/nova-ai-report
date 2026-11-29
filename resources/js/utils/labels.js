@@ -61,16 +61,21 @@ const EVENT_LABELS = {
 
     // Account
     sign_up:             'Sign Up',
+    sign_up_started:     'Registration Form Shown',
+    assistant_opened:    'Assistant Opened',
     login:               'Login',
     logout:              'Logout',
 }
 
 const FUNNEL_LABELS = {
-    category_to_cart:   'Category → Cart',
-    product_to_purchase: 'Product → Purchase',
-    search_to_cart:     'Search → Cart',
-    checkout:           'Checkout',
-    assistant_to_cart:  'AI Assistant → Cart',
+    visit_to_purchase:     'Visit → Purchase',
+    checkout:              'Cart → Purchase',
+    product_to_purchase:   'Product page → Purchase',
+    search_to_purchase:    'Search → Purchase',
+    category_to_cart:      'Category → Cart',
+    band_to_cart:          'Content bands → Cart',
+    signup:                'New account',
+    assistant_to_purchase: 'AI Assistant → Purchase',
 }
 
 const STEP_LABELS = {
@@ -81,8 +86,9 @@ const STEP_LABELS = {
     shipping: 'Shipping',
     payment:  'Payment',
     review:   'Checkout review',
-    // AI assistant funnel: a click on a product recommended in the chat
-    assistant_click: 'AI Assistant Click',
+    // AI assistant funnel: opened, then a click on a product recommended in the chat
+    assistant_opened: 'Assistant opened',
+    assistant_click:  'AI Assistant Click',
 }
 
 const PAGE_TYPE_LABELS = {

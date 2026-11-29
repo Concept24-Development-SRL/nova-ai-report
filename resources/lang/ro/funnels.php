@@ -2,14 +2,17 @@
 
 return [
     'funnels' => [
-        'checkout'            => 'Checkout',
-        'product_to_purchase' => 'Produs → Comandă',
-        'search_to_cart'      => 'Căutare → Coș',
-        'assistant_to_cart'   => 'Asistent AI → Coș',
-        'category_to_cart'    => 'Categorie → Coș',
+        'visit_to_purchase'     => 'Vizită → Comandă',
+        'checkout'              => 'Coș → Comandă',
+        'product_to_purchase'   => 'Fișa de produs → Comandă',
+        'search_to_purchase'    => 'Căutare → Comandă',
+        'category_to_cart'      => 'Categorie → Coș',
+        'band_to_cart'          => 'Benzi de conținut → Coș',
+        'signup'                => 'Cont nou',
+        'assistant_to_purchase' => 'Asistent AI → Comandă',
     ],
     'steps' => [
-        'begin_checkout'      => 'Început checkout',
+        'begin_checkout'      => 'Început finalizare comandă',
         'address'             => 'Adresă',
         'shipping'            => 'Livrare',
         'payment'             => 'Plată',
@@ -23,6 +26,13 @@ return [
         'search_performed'    => 'Căutare efectuată',
         'assistant_click'     => 'Click din asistentul AI',
         'search_result_click' => 'Click rezultat căutare',
+        'view_cart'           => 'Coș vizualizat',
+        'page_view'           => 'Pagină vizualizată',
+        'band_view'           => 'Bandă văzută',
+        'band_click'          => 'Click pe bandă',
+        'sign_up_started'     => 'Formular de înregistrare afișat',
+        'sign_up'             => 'Cont creat',
+        'assistant_opened'    => 'Asistent deschis',
     ],
     'empty' => 'Fără date pentru această perioadă.',
 ];
