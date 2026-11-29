@@ -164,17 +164,22 @@
                 <section v-if="!compact && quad.dots.length" class="isf-card isf-matrix" aria-label="Interes față de conversie">
                     <h3 class="isf-h3">Interes față de conversie</h3>
                     <div class="isf-quad">
-                        <span class="isf-q isf-q--tl">Oportunitate: interes mare, conversie mică</span>
+                        <span class="isf-q isf-q--tl">Nișă eficientă: interes mic, conversie mare</span>
                         <span class="isf-q isf-q--tr">Vedete</span>
                         <span class="isf-q isf-q--bl">De revizuit</span>
-                        <span class="isf-q isf-q--br">Nișă eficientă</span>
+                        <span class="isf-q isf-q--br">Oportunitate: interes mare, conversie mică</span>
                         <i class="isf-axis isf-axis--v" :style="{ left: quad.cx + '%' }" />
                         <i class="isf-axis isf-axis--h" :style="{ top: quad.cy + '%' }" />
                         <button
                             v-for="d in quad.dots" :key="d.id" type="button" class="isf-qdot"
                             :class="{ 'is-sel': d.id === selectedId }" :style="{ left: d.x + '%', top: d.y + '%', background: d.color }"
-                            :aria-label="d.aria" :title="d.aria" @click="select(d.id)"
+                            :aria-label="d.aria" @click="select(d.id)"
+                            @mouseenter="quadTip = d" @mouseleave="quadTip = null" @focus="quadTip = d" @blur="quadTip = null"
                         />
+                        <span v-if="quadTip" class="isf-qtip" :class="{ 'is-left': quadTip.x > 70, 'is-below': quadTip.y < 22 }" :style="{ left: quadTip.x + '%', top: quadTip.y + '%' }" aria-hidden="true">
+                            <strong>{{ quadTip.label }}</strong>
+                            <span>interes {{ quadTip.interest }} · conversie {{ quadTip.conv }}</span>
+                        </span>
                         <span class="isf-quad__x">interes →</span>
                         <span class="isf-quad__y">conversie →</span>
                     </div>
@@ -304,13 +309,15 @@ function ask(q) { if (hasAtlas() && q) window.C24VoiceAssistant.ask(q) }
 function submitAsk() { const q = question.value.trim(); if (q) { ask(q); question.value = '' } }
 
 /* ---------- quadrant ---------- */
+const quadTip = ref(null)
 const quad = computed(() => {
     const m = data.value?.matrix ?? []
     if (!m.length) return { dots: [], cx: 50, cy: 50 }
     const ix = m.map(d => d.interest), cv = m.map(d => d.conversion ?? 0)
     const [x0, x1] = [Math.min(...ix), Math.max(...ix)], [y0, y1] = [Math.min(...cv), Math.max(...cv)]
-    const sx = v => 6 + (x1 === x0 ? 0.5 : (v - x0) / (x1 - x0)) * 88
-    const sy = v => 92 - (y1 === y0 ? 0.5 : (v - y0) / (y1 - y0)) * 84
+    // margini lăsate pentru etichetele colțurilor (sus și jos), ca punctele extreme să nu le acopere
+    const sx = v => 8 + (x1 === x0 ? 0.5 : (v - x0) / (x1 - x0)) * 84
+    const sy = v => 84 - (y1 === y0 ? 0.5 : (v - y0) / (y1 - y0)) * 70
     const avgConv = data.value?.totals?.conversion
     const cx = sx((x0 + x1) / 2)
     const cy = sy(typeof avgConv === 'number' && avgConv >= y0 && avgConv <= y1 ? avgConv : (y0 + y1) / 2)
@@ -319,7 +326,7 @@ const quad = computed(() => {
         dots: m.map(d => {
             const n = byId.value[d.id]
             return {
-                id: d.id, x: sx(d.interest), y: sy(d.conversion ?? 0),
+                id: d.id, x: sx(d.interest), y: sy(d.conversion ?? 0), label: d.label, interest: d.interest, conv: fmtPct(d.conversion),
                 color: n ? rgba(n, 1) : `rgb(${pal.value.flat.join(',')})`,
                 aria: `${d.label}: interes ${d.interest}, conversie ${fmtPct(d.conversion)}`,
             }
@@ -633,6 +640,10 @@ onBeforeUnmount(() => {
 .isf-q--bl { bottom: 22px; left: 10px; } .isf-q--br { bottom: 22px; right: 10px; text-align: right; }
 .isf-quad__x { position: absolute; bottom: 4px; right: 10px; font-size: 11px; color: var(--isf-mut-2); }
 .isf-quad__y { position: absolute; top: 40%; left: 4px; font-size: 11px; color: var(--isf-mut-2); writing-mode: vertical-rl; transform: rotate(180deg); }
+.isf-qtip { position: absolute; z-index: 3; pointer-events: none; transform: translate(12px, -50%); padding: 6px 10px; border-radius: 8px; background: var(--isf-tip); border: 1px solid var(--isf-line-2); box-shadow: 0 4px 14px rgba(15,23,42,.12); display: flex; flex-direction: column; font-size: 12px; color: var(--isf-mut); white-space: nowrap; }
+.isf-qtip strong { color: var(--isf-strong); font-size: 13px; }
+.isf-qtip.is-left { transform: translate(calc(-100% - 12px), -50%); }
+.isf-qtip.is-below { transform: translate(12px, 8px); } .isf-qtip.is-left.is-below { transform: translate(calc(-100% - 12px), 8px); }
 .isf-qdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border-radius: 50%; border: 0; }
 .isf-qdot::before { content: ''; position: absolute; inset: -15px; }
 .isf-qdot.is-sel { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--isf-strong); }
