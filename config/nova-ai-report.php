@@ -149,6 +149,7 @@ return [
             'kpi_daily_sales', 'kpi_daily_traffic', 'kpi_daily_ux',
             'kpi_daily_products', 'kpi_daily_funnels',
             'kpi_daily_pages', 'kpi_daily_events', 'kpi_daily_interests', 'kpi_campaign_costs',
+            'customer_profiles', 'customer_interests', 'customer_tags', 'customer_tag_user',
             'kpi_weekly_rollups', 'kpi_monthly_rollups',
             'kpi_webvitals', 'kpi_customer_rfm',
             'site_orders', 'site_orders_items',

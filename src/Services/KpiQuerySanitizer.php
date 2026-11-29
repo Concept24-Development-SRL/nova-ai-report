@@ -55,11 +55,9 @@ class KpiQuerySanitizer
         '/\bload\s+xml\b/i',
         '/\bsleep\s*\(/i',
         '/\bbenchmark\s*\(/i',
-        // Profilul clientului: legătura vizitator ↔ cont și profilurile pe persoană nu se interoghează liber (agregatul
-        // se vede în fila „Interese” și prin unealta MCP, cu prag minim pe celulă).
+        // Legătura vizitator ↔ cont (cookie-uri) nu se interoghează liber. Profilurile clienților, interesele și tag-urile
+        // pot fi citite de Analistul BI pentru analize (decizia owner-ului, 29.11.2026).
         '/\bvisitor_identities\b/i',
-        '/\bcustomer_profiles\b/i',
-        '/\bcustomer_interests\b/i',
     ];
 
     public function validate(string $sql): void
