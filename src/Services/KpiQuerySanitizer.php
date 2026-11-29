@@ -55,6 +55,11 @@ class KpiQuerySanitizer
         '/\bload\s+xml\b/i',
         '/\bsleep\s*\(/i',
         '/\bbenchmark\s*\(/i',
+        // Profilul clientului: legătura vizitator ↔ cont și profilurile pe persoană nu se interoghează liber (agregatul
+        // se vede în fila „Interese” și prin unealta MCP, cu prag minim pe celulă).
+        '/\bvisitor_identities\b/i',
+        '/\bcustomer_profiles\b/i',
+        '/\bcustomer_interests\b/i',
     ];
 
     public function validate(string $sql): void

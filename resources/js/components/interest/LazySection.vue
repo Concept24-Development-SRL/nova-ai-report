@@ -60,6 +60,7 @@ const props = defineProps({
     params: { type: Object, required: true },
     node: { type: String, default: null },
     eager: { type: Boolean, default: false },
+    loader: { type: Function, default: null },
 })
 const emit = defineEmits(['loaded'])
 
@@ -76,7 +77,7 @@ async function load() {
     const id = ++req
     loading.value = true
     failed.value = false
-    const r = await fetchDetail(props.section, props.params, props.node)
+    const r = props.loader ? await props.loader() : await fetchDetail(props.section, props.params, props.node)
     if (id !== req) return
     data.value = r
     failed.value = r === null

@@ -1,8 +1,8 @@
 <template>
-    <div class="isf" :class="{ 'isf--compact': compact }">
+    <div class="isf" :class="{ 'isf--compact': compact, 'isf--mini': !!preset }">
         <KpiUnavailable v-if="unavailable" />
         <template v-else>
-            <header class="isf-head">
+            <header v-if="!preset" class="isf-head">
                 <div class="isf-head__title">
                     <span class="isf-eyebrow"><span class="isf-dot" />Analist BI · Interese</span>
                     <h2 v-if="!compact" class="isf-h1">Sfera interesului</h2>
@@ -40,18 +40,18 @@
             </div>
 
             <template v-else-if="data">
-                <StorySection :story="data.story" :trend-ok="data.trend_ok" :min-sessions="data.min_sessions" :can-ask="canAsk" :compact="compact" :busy="loading" @select="focus" />
+                <StorySection v-if="!preset" :story="data.story" :trend-ok="data.trend_ok" :min-sessions="data.min_sessions" :can-ask="canAsk" :compact="compact" :busy="loading" @select="focus" />
 
                 <section class="isf-sec" aria-label="Sfera și detaliul interesului" :class="{ 'is-busy': loading }">
-                    <header v-if="!compact" class="isf-sec__head">
+                    <header v-if="!compact && !preset" class="isf-sec__head">
                         <h3 class="isf-h3">Sfera și detaliul interesului</h3>
                         <p class="isf-small">Alege un interes din sferă ca să vezi evoluția, parcursul și produsele lui.</p>
                     </header>
                     <div class="isf-main" ref="mainEl">
                         <section class="isf-stage" aria-label="Sfera interesului" ref="stage">
                             <div class="isf-stage__top">
-                                <span class="isf-mono">{{ compact ? 'Click pe un interes ca să-l deschizi în Analist BI' : 'Trage ca s-o rotești · click pe un interes' }}</span>
-                                <div class="isf-legend">
+                                <span v-if="!preset" class="isf-mono">{{ compact ? 'Click pe un interes ca să-l deschizi în Analist BI' : 'Trage ca s-o rotești · click pe un interes' }}</span>
+                                <div v-if="!preset" class="isf-legend">
                                     <span><i class="isf-lg-up" />în creștere</span>
                                     <span><i class="isf-lg-flat" />stabil</span>
                                     <span><i class="isf-lg-down" />în scădere</span>
@@ -68,7 +68,7 @@
                                 <strong>{{ tip.node.label }}</strong>
                                 <span>{{ dimLabel(tip.node.dimension) }} · interes {{ tip.node.interest }} · <b :class="trendClass(tip.node)">{{ fmtTrend(tip.node) }}</b></span>
                             </div>
-                            <div class="isf-stage__bottom">
+                            <div v-if="!preset" class="isf-stage__bottom">
                                 <span>● mari: categorii</span><span>● medii: atribute</span><span>● mici: branduri</span><span v-if="!compact">arce: interese care apar împreună</span>
                             </div>
                             <ul class="isf-sr" aria-label="Lista intereselor">
@@ -76,13 +76,13 @@
                             </ul>
                         </section>
 
-                        <aside v-if="!compact && sel" class="isf-side" aria-label="Detaliul interesului">
+                        <aside v-if="!compact && !preset && sel" class="isf-side" aria-label="Detaliul interesului">
                             <NodeDetail :sel="sel" :overview="data" :params="params" :related="related" :work-item="workItem" :color="rgbOf(sel).join(',')" @select="select" />
                         </aside>
                     </div>
                 </section>
 
-                <template v-if="compact">
+                <template v-if="compact && !preset">
                     <div v-if="insights.length" class="isf-insights">
                         <article v-for="(i, ix) in insights" :key="ix" class="isf-insight">
                             <div class="isf-insight__top"><strong>{{ i.title }}</strong><span v-if="i.tag" :class="['isf-tag', 'isf-tag--' + (i.tone || 'info')]">{{ i.tag }}</span></div>
@@ -92,12 +92,13 @@
                     <TrendsSection :overview="data" :busy="loading" compact @select="openNode" />
                 </template>
 
-                <template v-else>
+                <template v-else-if="!preset">
                     <ActionSection :insights="data.insights" :params="params" :can-ask="canAsk" @select="focus" />
                     <TrendsSection :overview="data" :busy="loading" @select="focus" />
                     <SearchSection :params="params" />
                     <SalesSection :overview="data" :params="params" :selected-id="selectedId" :color-of="colorOfId" @select="focus" />
                     <AudienceSection :params="params" :node="selectedId" :node-label="sel?.label ?? ''" />
+                    <CustomersSection :params="params" />
                     <PathsSection :params="params" @select="focus" />
                     <AllTable :params="params" @select="focus" />
                 </template>
@@ -116,11 +117,13 @@ import TrendsSection from './interest/TrendsSection.vue'
 import SearchSection from './interest/SearchSection.vue'
 import SalesSection from './interest/SalesSection.vue'
 import AudienceSection from './interest/AudienceSection.vue'
+import CustomersSection from './interest/CustomersSection.vue'
 import PathsSection from './interest/PathsSection.vue'
 import AllTable from './interest/AllTable.vue'
 import { dimLabel, fmtTrend, trendClass, hasAtlas, novaUrl, fetchDetail } from './interest/format.js'
 
-const props = defineProps({ compact: { type: Boolean, default: false } })
+/* `preset`: sferă mică pe date primite de la cel care o folosește (interesele unui singur client): fără filtre, fără încărcare. */
+const props = defineProps({ compact: { type: Boolean, default: false }, preset: { type: Object, default: null } })
 
 const periods = [7, 30, 90]
 const segments = [
@@ -189,6 +192,12 @@ const colorOfId = id => { const n = byId.value[id]; return n ? `rgb(${rgbOf(n).j
 /* ---------- data ---------- */
 let reqId = 0
 async function load() {
+    if (props.preset) {
+        data.value = props.preset
+        loading.value = false
+        layout()
+        return
+    }
     const id = ++reqId
     loading.value = true
     error.value = ''
@@ -211,6 +220,7 @@ async function load() {
     }
 }
 watch([days, segment], load)
+watch(() => props.preset, () => { if (props.preset) load() })
 
 async function loadWork() {
     if (props.compact) return
@@ -411,7 +421,7 @@ function onMove(e) {
 function onUp(e) {
     const d = drag
     drag = null
-    if (d && !d.moved) { const h = hit(e); if (h.id) { if (props.compact) openNode(h.id); else selectedId.value = h.id } }
+    if (d && !d.moved) { const h = hit(e); if (h.id) { if (props.compact && !props.preset) openNode(h.id); else selectedId.value = h.id } }
 }
 function onLeave() { drag = null; hoverId.value = null; tip.value = null }
 
@@ -497,6 +507,9 @@ onBeforeUnmount(() => {
 .isf-legend .isf-size { background: transparent; border: 1px solid var(--isf-mut-2); width: 14px; height: 14px; }
 .isf-canvas { display: block; width: 100%; height: 600px; cursor: grab; touch-action: pan-y; }
 .isf--compact .isf-canvas { height: 420px; }
+.isf--mini { padding: 0; gap: 0; border: 0; box-shadow: none; background: transparent; border-radius: 0; }
+.isf--mini .isf-canvas { height: 260px; }
+.isf--mini .isf-stage { border-radius: 14px; }
 .isf-stage__bottom { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--isf-mut); pointer-events: none; }
 .isf-tip { position: absolute; z-index: 3; pointer-events: none; padding: 8px 12px; border-radius: 10px; background: var(--isf-tip); border: 1px solid var(--isf-line-2); display: flex; flex-direction: column; font-size: 12px; color: var(--isf-mut); }
 .isf-tip strong { color: #F2F6FC; font-size: 13px; }

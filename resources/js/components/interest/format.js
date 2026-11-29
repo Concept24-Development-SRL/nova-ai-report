@@ -54,3 +54,15 @@ export async function fetchDetail(section, params, node = null) {
         return null
     }
 }
+
+/** Agregatul „Profilele clienților” (cu filtrul opțional pe un interes); întoarce `data` sau null la eroare / indisponibil. */
+export async function fetchCustomers(interest = null) {
+    try {
+        const r = await Nova.request().get('/nova-vendor/nova-ai-report/customer-profiles/aggregate', {
+            params: interest ? { dimension: interest.dimension, dim_key: interest.dim_key } : {},
+        })
+        return r.data?.available === false ? null : r.data
+    } catch (e) {
+        return null
+    }
+}

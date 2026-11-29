@@ -3,6 +3,7 @@
 use Concept24\NovaAiReport\Http\Controllers\AcquisitionController;
 use Concept24\NovaAiReport\Http\Controllers\BiAgentController;
 use Concept24\NovaAiReport\Http\Controllers\ConversationController;
+use Concept24\NovaAiReport\Http\Controllers\CustomerProfileController;
 use Concept24\NovaAiReport\Http\Controllers\EventsController;
 use Concept24\NovaAiReport\Http\Controllers\ExportController;
 use Concept24\NovaAiReport\Http\Controllers\FunnelsController;
@@ -77,6 +78,11 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
 
     Route::post('/kpi/interests/dismiss', [InterestDetailsController::class, 'dismiss']);
 });
+
+/* Profilul clientului: cardul de pe fișa clientului (se reverifică dreptul pe client) și agregatul din fila Interese. */
+Route::get('/customer-profile/{id}', [CustomerProfileController::class, 'show'])->whereNumber('id');
+Route::post('/customer-profile/{id}/opt-out', [CustomerProfileController::class, 'optOut'])->whereNumber('id');
+Route::get('/customer-profiles/aggregate', [CustomerProfileController::class, 'aggregate']);
 
 /* Retenția: partea clienți (din comenzi) funcționează și cu modulul Kpi oprit; partea vizitatori verifică singură kpi_sessions. */
 Route::get('/retention/customers', [RetentionController::class, 'customers']);
