@@ -123,9 +123,9 @@
                 </div>
 
                 <div class="isf-lists" :class="{ 'is-busy': loading }">
-                    <section class="isf-card" aria-label="Ce urcă">
-                        <h3 class="isf-h3">Ce urcă</h3>
-                        <p v-if="!rising.length" class="isf-small">Nimic în creștere clară în perioadă.</p>
+                    <section class="isf-card" aria-label="Interes în creștere">
+                        <h3 class="isf-h3">Interes în creștere</h3>
+                        <p v-if="!rising.length" class="isf-small">Nicio creștere notabilă în perioada aleasă.</p>
                         <ul v-else class="isf-trendlist">
                             <li v-for="r in rising" :key="r.id">
                                 <button type="button" class="isf-trendrow" @click="select(r.id)">
@@ -136,9 +136,9 @@
                             </li>
                         </ul>
                     </section>
-                    <section class="isf-card" aria-label="Ce coboară">
-                        <h3 class="isf-h3">Ce coboară</h3>
-                        <p v-if="!falling.length" class="isf-small">Nimic în scădere clară în perioadă.</p>
+                    <section class="isf-card" aria-label="Interes în scădere">
+                        <h3 class="isf-h3">Interes în scădere</h3>
+                        <p v-if="!falling.length" class="isf-small">Nicio scădere notabilă în perioada aleasă.</p>
                         <ul v-else class="isf-trendlist">
                             <li v-for="r in falling" :key="r.id">
                                 <button type="button" class="isf-trendrow" @click="select(r.id)">
