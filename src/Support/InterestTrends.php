@@ -69,9 +69,13 @@ final class InterestTrends
         $to  = CarbonImmutable::today()->subDay();
         $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale(), $lite ? 'lite' : 'full']));
 
-        $core = KpiTables::interestsAvailable()
-            ? Cache::remember($key, now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15)), fn (): array => self::compute($days, $device, $visitor, $to, $lite))
-            : self::blank($days, $device, $visitor, $to, false);
+        if (! KpiTables::interestsAvailable()) {
+            $core = self::blank($days, $device, $visitor, $to, false);
+        } elseif (($core = Cache::get($key)) === null) {
+            $core = self::compute($days, $device, $visitor, $to, $lite);
+            $ttl  = ($core['partial'] ?? false) ? now()->addSeconds(60) : now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15));
+            Cache::put($key, $core, $ttl);
+        }
 
         return $core + ['insights' => self::insights()];
     }
@@ -161,7 +165,9 @@ final class InterestTrends
             'previous_from' => $prevFrom->toDateString(), 'previous_to' => $prevTo->toDateString(),
         ];
         $payload['nodes']      = $nodes;
-        $payload['links']      = $lite || $nodes === [] ? [] : self::links($nodes, $to, $device, $visitor);
+        $links                 = $lite || $nodes === [] ? [] : self::links($nodes, $to, $device, $visitor);
+        $payload['partial']    = $links          === null;
+        $payload['links']      = $links ?? [];
         $payload['rising']     = self::movers($nodes, 'up');
         $payload['falling']    = self::fallingWithFaded($nodes, $faded);
         $payload['faded']      = array_slice(array_map(fn (array $n): array => self::mover($n) + ['dimension' => $n['dimension'], 'previous_share' => $n['previous_share']], $faded), 0, 8);
@@ -500,9 +506,11 @@ final class InterestTrends
                 $name = $pick($valueNames->get($value->id, collect()), 'name') ?? ((string) $value->slug !== '' ? (string) $value->slug : null);
 
                 if ($name !== null) {
+                    $group = $pick($attrNames->get($value->attribute_id, collect()), 'name');
+
                     $out[(string) $value->id] = [
-                        'label' => $name,
-                        'group' => $pick($attrNames->get($value->attribute_id, collect()), 'name'),
+                        'label' => $group !== null && $group !== $name ? $group.': '.$name : $name,
+                        'group' => $group,
                         'url'   => self::novaUrl('attribute', 'attributes', (int) $value->attribute_id),
                     ];
                 }
@@ -794,9 +802,9 @@ final class InterestTrends
      * dau un nod le dau și pe celălalt (produsul și propria categorie / brand / atribut), nu e interes, ci catalog.
      *
      * @param  list<array<string, mixed>>  $nodes
-     * @return list<array{a: string, b: string, sessions: int}>
+     * @return list<array{a: string, b: string, sessions: int}>|null null când interogarea a eșuat (rezultatul nu se ține în cache decât 60 de secunde)
      */
-    private static function links(array $nodes, CarbonImmutable $to, string $device, string $visitor): array
+    private static function links(array $nodes, CarbonImmutable $to, string $device, string $visitor): ?array
     {
         if (! class_exists(InterestAggregator::class)) {
             return [];
@@ -877,7 +885,7 @@ final class InterestTrends
         } catch (Throwable $e) {
             report($e);
 
-            return [];
+            return null;
         }
 
         $pairs = array_filter($pairs, fn (int $sessions): bool => $sessions >= self::LINK_MIN_SESSIONS);

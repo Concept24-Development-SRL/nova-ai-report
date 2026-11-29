@@ -51,33 +51,39 @@ final class InterestDetails
         $to  = CarbonImmutable::today()->subDay();
         $key = 'nova-ai-report:interest-details:'.md5(implode('|', [$section, $days, $device, $visitor, (string) $node, $to->toDateString(), app()->getLocale()]));
 
-        return Cache::remember($key, now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15)), function () use ($section, $days, $device, $visitor, $node, $to): array {
-            try {
-                return ['available' => true] + match ($section) {
-                    'node'       => self::node($days, $device, $visitor, $node, $to),
-                    'nodefull'   => self::nodeFull($days, $device, $visitor, $node, $to),
-                    'work'       => self::work($days, $device, $visitor, $to),
-                    'products'   => self::products($days, $to),
-                    'searches'   => self::searches($days, $device, $visitor, $to),
-                    'table'      => ['rows' => self::tableRows($days, $device, $visitor, $to)] + self::tableMeta($days, $device, $visitor, $to),
-                    'revenue'    => self::revenue($days, $device, $visitor, $to),
-                    'sources'    => self::sources($days, $device, $visitor, $to),
-                    'audience'   => self::audience($days, $device, $visitor, $to),
-                    'heatmap'    => self::heatmap($days, $device, $visitor, $to),
-                    'paths'      => self::paths($days, $device, $visitor, $to),
-                    'together'   => self::together($days, $to),
-                    'carts'      => self::carts($days, $device, $visitor, $to),
-                    'pricebands' => self::priceBands($days, $node, $to),
-                    'region'     => self::region($days, $device, $visitor, $to),
-                    'language'   => self::language($days, $device, $visitor, $to),
-                    'signals'    => self::signals($days, $device, $visitor, $to),
-                };
-            } catch (Throwable $e) {
-                report($e);
+        if (($cached = Cache::get($key)) !== null) {
+            return $cached;
+        }
 
-                return ['available' => false];
-            }
-        });
+        try {
+            $result = ['available' => true] + match ($section) {
+                'node'       => self::node($days, $device, $visitor, $node, $to),
+                'nodefull'   => self::nodeFull($days, $device, $visitor, $node, $to),
+                'work'       => self::work($days, $device, $visitor, $to),
+                'products'   => self::products($days, $to),
+                'searches'   => self::searches($days, $device, $visitor, $to),
+                'table'      => ['rows' => self::tableRows($days, $device, $visitor, $to)] + self::tableMeta($days, $device, $visitor, $to),
+                'revenue'    => self::revenue($days, $device, $visitor, $to),
+                'sources'    => self::sources($days, $device, $visitor, $to),
+                'audience'   => self::audience($days, $device, $visitor, $to),
+                'heatmap'    => self::heatmap($days, $device, $visitor, $to, $node),
+                'paths'      => self::paths($days, $device, $visitor, $to),
+                'together'   => self::together($days, $to),
+                'carts'      => self::carts($days, $device, $visitor, $to),
+                'pricebands' => self::priceBands($days, $node, $to),
+                'region'     => self::region($days, $device, $visitor, $to),
+                'language'   => self::language($days, $device, $visitor, $to),
+                'signals'    => self::signals($days, $device, $visitor, $to),
+            };
+        } catch (Throwable $e) {
+            report($e);
+
+            return ['available' => false];
+        }
+
+        Cache::put($key, $result, now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15)));
+
+        return $result;
     }
 
     /**
@@ -758,7 +764,7 @@ final class InterestDetails
      *
      * @return array<string, mixed>
      */
-    private static function heatmap(int $days, string $device, string $visitor, CarbonImmutable $to): array
+    private static function heatmap(int $days, string $device, string $visitor, CarbonImmutable $to, ?string $node = null): array
     {
         if ($days < 30) {
             return ['too_short' => true, 'cells' => []];
@@ -777,7 +783,30 @@ final class InterestDetails
             $cells[] = ['d' => (int) $row->d, 'h' => (int) $row->h, 'sessions' => (int) $row->sessions, 'orders' => (int) $row->orders];
         }
 
-        return ['too_short' => false, 'cells' => $cells];
+        return ['too_short' => false, 'cells' => $cells, 'node_cells' => $node === null ? null : self::heatmapNode($period, $device, $visitor, $events, $node)];
+    }
+
+    /**
+     * Sesiunile unui interes pe zi și oră (aceleași evenimente ca harta generală, doar cele legate de interes).
+     *
+     * @param  array{from: CarbonImmutable, to: CarbonImmutable}  $period
+     * @param  list<string>  $events
+     * @return list<array{d: int, h: int, sessions: int}>
+     */
+    private static function heatmapNode(array $period, string $device, string $visitor, array $events, string $node): array
+    {
+        [$dimension, $key] = explode(':', $node, 2);
+        $query             = self::events($period['from'], $period['to'], $device, $visitor)->whereIn('e.event_name', $events);
+
+        match ($dimension) {
+            'category'        => $query->leftJoin('site_products as p', 'p.id', '=', 'e.product_id')->where(fn ($w) => $w->where('p.category_id', (int) $key)->orWhere('e.category_id', (int) $key)),
+            'brand'           => $query->join('site_products as p', 'p.id', '=', 'e.product_id')->where('p.brand_id', (int) $key),
+            default           => $query->join('site_products_attributes as pa', 'pa.product_id', '=', 'e.product_id')->where('pa.attribute_value_id', (int) $key),
+        };
+
+        return $query->groupByRaw('WEEKDAY(e.created_at), HOUR(e.created_at)')
+            ->selectRaw('WEEKDAY(e.created_at) AS d, HOUR(e.created_at) AS h, COUNT(DISTINCT e.session_id) AS sessions')->get()
+            ->map(fn ($r): array => ['d' => (int) $r->d, 'h' => (int) $r->h, 'sessions' => (int) $r->sessions])->all();
     }
 
     /**

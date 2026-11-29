@@ -68,16 +68,24 @@
             </template>
         </LazySection>
 
-        <LazySection title="Ziua săptămânii și ora" hint="Sesiuni cu interes pe zi și oră (doar la 30 sau 90 de zile). Culoarea mai intensă = mai multe sesiuni." section="heatmap" :params="params">
+        <LazySection title="Ziua săptămânii și ora" hint="Sesiuni cu interes pe zi și oră (doar la 30 sau 90 de zile). Culoarea mai intensă = mai multe sesiuni; atinge sau trece peste o celulă pentru cifre." section="heatmap" :params="params" :node="node">
             <template #default="{ data }">
                 <template v-if="data">
                     <p v-if="data.too_short" class="isf-small">Harta pe ore are sens de la 30 de zile: alege 30 sau 90 de zile.</p>
                     <p v-else-if="!data.cells.length" class="isf-small">Nicio sesiune cu interes în perioadă.</p>
-                    <div v-else class="isf-heat" role="img" aria-label="Sesiuni cu interes pe zi a săptămânii și oră">
-                        <div class="isf-heat__hours"><span v-for="h in 24" :key="h" :class="{ 'is-on': (h - 1) % 3 === 0 }">{{ (h - 1) % 3 === 0 ? h - 1 : '' }}</span></div>
+                    <div v-else class="isf-heat" @mouseleave="heatTip = null">
+                        <div class="isf-heat__hours" aria-hidden="true"><span v-for="h in 24" :key="h">{{ (h - 1) % 3 === 0 ? h - 1 : '' }}</span></div>
                         <div v-for="(d, di) in DAYS" :key="d" class="isf-heat__row">
                             <span class="isf-heat__d">{{ d.slice(0, 3) }}</span>
-                            <i v-for="h in 24" :key="h" :style="{ opacity: heatOpacity(data, di, h - 1) }" :title="`${d} ${h - 1}:00 · ${heatCell(data, di, h - 1).sessions} sesiuni, ${heatCell(data, di, h - 1).orders} comenzi`" />
+                            <button
+                                v-for="h in 24" :key="h" type="button" class="isf-heat__c" :style="{ opacity: heatOpacity(data, di, h - 1) }"
+                                :aria-label="heatText(data, di, h - 1)"
+                                @mouseenter="showTip($event, data, di, h - 1)" @focus="showTip($event, data, di, h - 1)" @click="showTip($event, data, di, h - 1)" @blur="heatTip = null"
+                            />
+                        </div>
+                        <div v-if="heatTip" class="isf-heat__tip" :class="{ 'is-left': heatTip.left, 'is-below': heatTip.below }" :style="{ left: heatTip.x + 'px', top: heatTip.y + 'px' }" role="status">
+                            <strong>{{ heatTip.title }}</strong>
+                            <span v-for="l in heatTip.lines" :key="l">{{ l }}</span>
                         </div>
                     </div>
                 </template>
@@ -118,25 +126,26 @@
             </template>
         </LazySection>
 
-        <LazySection v-if="showLanguage" title="Limba vizitatorilor" hint="Cota sesiunilor cu interes pe limba vizitatorului." section="language" :params="params" @loaded="d => showLanguage = d?.show !== false">
-            <template #default="{ data }">
-                <div v-if="data && data.show" class="isf-grid-2">
-                    <div class="isf-card">
-                        <div v-for="l in data.languages" :key="l.lang" class="isf-bar">
-                            <span class="isf-bar__l">{{ langName(l.lang) }}</span>
-                            <span class="isf-bar__t"><i :style="{ width: Math.max(2, l.share * 100) + '%' }" /></span>
-                            <b>{{ fmtShare(l.share) }}</b>
-                        </div>
-                    </div>
-                    <div class="isf-card">
-                        <div v-for="i in data.interests" :key="i.label" class="isf-nr-row">
-                            <span>{{ i.label }}</span>
-                            <span class="isf-mono">{{ i.languages.map(x => `${langName(x.lang)} ${fmtShare(x.share)}`).join(' · ') }}</span>
-                        </div>
+
+    <LazySection v-if="showLanguage" title="Limba vizitatorilor" hint="Cota sesiunilor cu interes pe limba vizitatorului; apare doar când mai mult de o limbă are date." section="language" :params="params" @loaded="d => showLanguage = d?.show !== false">
+        <template #default="{ data }">
+            <div v-if="data && data.show" class="isf-grid-2">
+                <div class="isf-card">
+                    <div v-for="l in data.languages" :key="l.lang" class="isf-bar">
+                        <span class="isf-bar__l">{{ langName(l.lang) }}</span>
+                        <span class="isf-bar__t"><i :style="{ width: Math.max(2, l.share * 100) + '%' }" /></span>
+                        <b>{{ fmtShare(l.share) }}</b>
                     </div>
                 </div>
-            </template>
-        </LazySection>
+                <div class="isf-card">
+                    <div v-for="i in data.interests" :key="i.label" class="isf-nr-row">
+                        <span>{{ i.label }}</span>
+                        <span class="isf-mono">{{ i.languages.map(x => `${langName(x.lang)} ${fmtShare(x.share)}`).join(' · ') }}</span>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </LazySection>
     </section>
 </template>
 
@@ -145,10 +154,37 @@ import { ref } from 'vue'
 import LazySection from './LazySection.vue'
 import { fmtInt, fmtNum, fmtShare, fmtMoney, langName, DAYS } from './format.js'
 
-defineProps({ params: { type: Object, required: true } })
+const props = defineProps({ params: { type: Object, required: true }, node: { type: String, default: null }, nodeLabel: { type: String, default: '' } })
 
 const showLanguage = ref(true)
+const heatTip = ref(null)
+const FULL_DAYS = ['luni', 'marți', 'miercuri', 'joi', 'vineri', 'sâmbătă', 'duminică']
+const hh = h => String(h).padStart(2, '0') + ':00'
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1)
+const pct1 = v => (v * 100).toFixed(1).replace('.', ',') + '%'
+const totalOf = cells => Math.max(1, cells.reduce((a, c) => a + c.sessions, 0))
+
 const heatCell = (data, d, h) => data.cells.find(c => c.d === d && c.h === h) ?? { sessions: 0, orders: 0 }
+const nodeCell = (data, d, h) => (data.node_cells ?? []).find(c => c.d === d && c.h === h) ?? { sessions: 0 }
+function heatLines(data, d, h) {
+    const c = heatCell(data, d, h)
+    const lines = [`${fmtInt(c.sessions)} sesiuni cu interes · ${pct1(c.sessions / totalOf(data.cells))} din săptămână`, `${fmtInt(c.orders)} comenzi`]
+    if (data.node_cells && props.nodeLabel) {
+        const n = nodeCell(data, d, h)
+        lines.push(`${props.nodeLabel}: ${fmtInt(n.sessions)} sesiuni · ${pct1(n.sessions / totalOf(data.node_cells))} din săptămâna lui`)
+    }
+    return lines
+}
+const heatText = (data, d, h) => `${cap(FULL_DAYS[d])}, ${hh(h)}–${hh((h + 1) % 24)}: ${heatLines(data, d, h).join('; ')}`
+function showTip(e, data, d, h) {
+    const el = e.currentTarget
+    const box = el.closest('.isf-heat')
+    const x = el.offsetLeft + el.offsetWidth / 2
+    heatTip.value = {
+        title: `${cap(FULL_DAYS[d])}, ${hh(h)}–${hh((h + 1) % 24)}`, lines: heatLines(data, d, h),
+        x, y: d < 3 ? el.offsetTop + el.offsetHeight + 6 : el.offsetTop - 6, below: d < 3, left: x > (box?.clientWidth ?? 600) * 0.55,
+    }
+}
 const heatOpacity = (data, d, h) => {
     const max = Math.max(1, ...data.cells.map(c => c.sessions))
     const v = heatCell(data, d, h).sessions

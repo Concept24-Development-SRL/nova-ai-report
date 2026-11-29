@@ -97,7 +97,7 @@
                     <TrendsSection :overview="data" :busy="loading" @select="focus" />
                     <SearchSection :params="params" />
                     <SalesSection :overview="data" :params="params" :selected-id="selectedId" :color-of="colorOfId" @select="focus" />
-                    <AudienceSection :params="params" />
+                    <AudienceSection :params="params" :node="selectedId" :node-label="sel?.label ?? ''" />
                     <PathsSection :params="params" @select="focus" />
                     <AllTable :params="params" @select="focus" />
                 </template>
@@ -361,7 +361,9 @@ function drawLabels(ctx, labels) {
     ctx.textAlign = 'center'; ctx.lineJoin = 'round'
     labels.forEach(l => {
         ctx.font = `${l.cat ? '600 13px' : '500 12px'} ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`
-        const w = ctx.measureText(l.n.label).width, box = { x1: l.x - w / 2 - 4, x2: l.x + w / 2 + 4, y1: l.y - 14, y2: l.y + 4 }
+        const tw = ctx.measureText(l.n.label).width, cw = ctx.canvas.clientWidth
+        l.x = Math.max(tw / 2 + 8, Math.min(cw - tw / 2 - 8, l.x))
+        const w = tw, box = { x1: l.x - w / 2 - 4, x2: l.x + w / 2 + 4, y1: l.y - 14, y2: l.y + 4 }
         if (l.rank === 1 && placed.some(p => box.x1 < p.x2 && box.x2 > p.x1 && box.y1 < p.y2 && box.y2 > p.y1)) return
         placed.push(box)
         ctx.strokeStyle = pal.value.labelHalo; ctx.lineWidth = 4; ctx.strokeText(l.n.label, l.x, l.y)
@@ -592,7 +594,7 @@ onBeforeUnmount(() => {
 .isf-stats--4 b { font-size: 15px; overflow-wrap: anywhere; }
 .isf-node { gap: 12px; }
 .isf-funnel { display: flex; flex-direction: column; gap: 6px; }
-.isf-funnel__row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 4.5rem; gap: 4px 10px; align-items: center; font-size: 13px; }
+.isf-funnel__row { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 4.5rem; gap: 4px 10px; align-items: center; font-size: 13px; }
 .isf-funnel__row b { text-align: right; font-variant-numeric: tabular-nums; color: var(--isf-strong); }
 .isf-funnel__bar { height: 10px; border-radius: 6px; background: var(--isf-panel-2); border: 1px solid var(--isf-line); overflow: hidden; }
 .isf-funnel__bar i { display: block; height: 100%; background: var(--isf-accent); border-radius: 6px; }
@@ -621,7 +623,17 @@ onBeforeUnmount(() => {
 .isf-lc__axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--isf-mut-2); }
 .isf-heat { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; padding-bottom: 4px; }
 .isf-heat__row, .isf-heat__hours { display: grid; grid-template-columns: 2.4rem repeat(24, minmax(12px, 1fr)); gap: 2px; align-items: center; min-width: 420px; }
-.isf-heat__row i { height: 16px; border-radius: 3px; background: var(--isf-accent); }
+.isf-heat { padding-bottom: 4px; }
+.isf-heat { position: relative; }
+.isf-heat__c { height: 18px; min-width: 0; padding: 0; border: 0; border-radius: 3px; background: var(--isf-accent); }
+.isf-heat__c:focus-visible { outline: 2px solid var(--isf-strong); outline-offset: 1px; }
+.isf-heat__tip { position: absolute; z-index: 4; pointer-events: none; transform: translate(-50%, -100%); padding: 6px 10px; border-radius: 8px; background: var(--isf-tip); border: 1px solid var(--isf-line-2); box-shadow: 0 4px 14px rgba(15,23,42,.12); display: flex; flex-direction: column; font-size: 12px; color: var(--isf-mut); white-space: nowrap; }
+.isf-heat__tip strong { color: var(--isf-strong); font-size: 13px; }
+.isf-heat__tip.is-below { transform: translate(-50%, 0); }
+.isf-heat__tip.is-left { transform: translate(calc(-100% + 14px), -100%); }
+.isf-heat__tip.is-left.is-below { transform: translate(calc(-100% + 14px), 0); }
+.isf-heat__tip:not(.is-left) { transform: translate(-14px, -100%); }
+.isf-heat__tip:not(.is-left).is-below { transform: translate(-14px, 0); }
 .isf-heat__d, .isf-heat__hours span { font-size: 11px; color: var(--isf-mut-2); }
 .isf-heat__hours { grid-template-columns: 2.4rem repeat(24, minmax(12px, 1fr)); }
 .isf-heat__hours::before { content: ''; }
@@ -661,4 +673,8 @@ onBeforeUnmount(() => {
     .isf--compact .isf-lists { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .isf *, .isf *::before { animation: none !important; transition: none !important; } }
+@media (min-width: 1024px) { .isf:not(.isf--compact) .isf-main .isf-stage { position: sticky; top: 76px; align-self: start; } }
+.isf-hide-md { }
+@media (max-width: 1279px) { .isf-hide-md { display: none; } }
+.isf-node .isf-table th, .isf-node .isf-table td { padding: 8px 6px; }
 </style>

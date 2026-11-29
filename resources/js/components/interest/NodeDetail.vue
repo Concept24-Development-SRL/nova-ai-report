@@ -47,11 +47,11 @@
             <h4 class="isf-h4">Produsele care alimentează acest interes</h4>
             <div v-if="products.length" class="isf-tablewrap">
                 <table class="isf-table">
-                    <thead><tr><th>Produs</th><th class="is-num">Vizualiz.</th><th class="is-num">Coșuri</th><th class="is-num">Comenzi</th><th class="is-num">Stoc</th><th class="is-num">Preț</th></tr></thead>
+                    <thead><tr><th>Produs</th><th class="is-num">Vizualiz.</th><th class="is-num isf-hide-md">Coșuri</th><th class="is-num">Comenzi</th><th class="is-num">Stoc</th><th class="is-num">Preț</th></tr></thead>
                     <tbody>
                         <tr v-for="p in products" :key="p.id">
                             <td><a v-if="p.url" :href="p.url">{{ p.title }}</a><template v-else>{{ p.title }}</template></td>
-                            <td class="is-num">{{ fmtInt(p.views) }}</td><td class="is-num">{{ fmtInt(p.carts) }}</td><td class="is-num">{{ fmtInt(p.orders) }}</td>
+                            <td class="is-num">{{ fmtInt(p.views) }}</td><td class="is-num isf-hide-md">{{ fmtInt(p.carts) }}</td><td class="is-num">{{ fmtInt(p.orders) }}</td>
                             <td class="is-num" :class="{ 'is-down-bad': p.stock !== null && p.stock <= 0 }">{{ p.stock === null ? '–' : fmtInt(p.stock) }}</td>
                             <td class="is-num">{{ p.price === null ? '–' : fmtMoney(p.price) }}</td>
                         </tr>
@@ -87,7 +87,7 @@ const props = defineProps({
 })
 defineEmits(['select'])
 
-const stepLabel = { views: 'Vizualizări (evenimente)', carts: 'Adăugări în coș', wishlist: 'Adăugări la dorințe', purchases: 'Comenzi' }
+const stepLabel = { views: 'Vizualizări', carts: 'Adăugări în coș', wishlist: 'Adăugări la dorințe', purchases: 'Comenzi' }
 const products = ref([])
 const loadingDetail = ref(false)
 let req = 0
