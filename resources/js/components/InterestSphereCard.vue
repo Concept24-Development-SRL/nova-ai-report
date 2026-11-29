@@ -2,7 +2,7 @@
     <div class="isf-cardwrap">
         <div class="isf-cardwrap__head">
             <h3>Sfera interesului</h3>
-            <a :href="href">Deschide în AI Report</a>
+            <a :href="href">Deschide în Analist BI</a>
         </div>
         <InterestSphere compact />
     </div>

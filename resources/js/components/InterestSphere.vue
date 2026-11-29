@@ -4,7 +4,7 @@
         <template v-else>
             <header class="isf-head">
                 <div class="isf-head__title">
-                    <span class="isf-eyebrow"><span class="isf-dot" />AI Report · Interese</span>
+                    <span class="isf-eyebrow"><span class="isf-dot" />Analist BI · Interese</span>
                     <h2 v-if="!compact" class="isf-h1">Sfera interesului</h2>
                     <p v-if="!compact" class="isf-sub">Ce îi atrage pe vizitatori acum, ce crește, ce scade și ce propune Atlas să faci.</p>
                 </div>
