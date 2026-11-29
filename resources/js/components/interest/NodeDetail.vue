@@ -108,7 +108,7 @@ watch(() => [props.sel.id, props.params.days, props.params.device, props.params.
 const funnel = computed(() => {
     const steps = [['views', props.sel.views], ['carts', props.sel.carts], ['purchases', props.sel.purchases]]
     let before = null
-    return steps.map(([step, value]) => { const row = { step, value, rate: before !== null && before > 0 ? Math.round(value / before * 10000) / 10000 : null }; before = value; return row })
+    return steps.map(([step, value]) => { const row = { step, value, rate: before !== null && before > 0 && value <= before ? Math.round(value / before * 10000) / 10000 : null }; before = value; return row })
 })
 const maxStep = computed(() => Math.max(1, ...funnel.value.map(s => s.value)))
 const barWidth = v => Math.max(v > 0 ? 2 : 0, Math.round(v / maxStep.value * 100))

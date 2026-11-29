@@ -63,9 +63,10 @@ export function formatDelta(delta) {
         return '—'
     }
 
-    const sign = delta >= 0 ? '+' : '−'
+    const rounded = Math.round(Math.abs(delta) * 10) / 10
+    const sign    = rounded === 0 ? '' : (delta > 0 ? '+' : '−')
 
-    return `${sign}${decimal(Math.abs(delta), 1)}%`
+    return `${sign}${decimal(rounded, 1)}%`
 }
 
 /**

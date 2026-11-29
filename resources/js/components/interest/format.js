@@ -6,7 +6,11 @@ export const fmtInt = v => (v === null || v === undefined ? '–' : nf.format(Ma
 export const fmtNum = v => (v === null || v === undefined ? '–' : nf1.format(v))
 export const fmtPct = v => (v === null || v === undefined ? '–' : (v * 100).toFixed(2).replace('.', ',') + '%')
 export const fmtShare = v => (v === null || v === undefined ? '–' : Math.round(v * 100) + '%')
-export const fmtSigned = v => (v === null || v === undefined ? '–' : (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(Math.round(v)) + '%')
+export const fmtSigned = v => {
+    if (v === null || v === undefined) return '–'
+    const r = Math.round(v)
+    return (r > 0 ? '+' : (r < 0 ? '−' : '')) + Math.abs(r) + '%'
+}
 export const fmtMoney = v => (v === null || v === undefined ? '–' : nf.format(Math.round(v)) + ' lei')
 export const fmtDate = d => { try { const [y, m, day] = d.split('-'); return `${day}.${m}.${y}` } catch (e) { return d } }
 export const fmtDay = d => { try { const [, m, day] = d.split('-'); return `${day}.${m}` } catch (e) { return d } }

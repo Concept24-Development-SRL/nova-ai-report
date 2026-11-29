@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use PDO;
 use Throwable;
 
 /**
@@ -75,9 +76,17 @@ final class InterestTrends
         if (! KpiTables::interestsAvailable()) {
             $core = self::blank($days, $device, $visitor, $to, false);
         } elseif (($core = Cache::get($key)) === null) {
-            $core = self::compute($days, $device, $visitor, $to, $lite);
-            $ttl  = ($core['partial'] ?? false) ? now()->addSeconds(60) : now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15));
-            Cache::put($key, $core, $ttl);
+            $core = InterestDetails::locked($key, function () use ($key, $days, $device, $visitor, $to, $lite): array {
+                if (($cached = Cache::get($key)) !== null) {
+                    return $cached;
+                }
+
+                $core = self::compute($days, $device, $visitor, $to, $lite);
+                $ttl  = ($core['partial'] ?? false) ? now()->addSeconds(60) : now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15));
+                Cache::put($key, $core, $ttl);
+
+                return $core;
+            });
         }
 
         return $core + ['insights' => self::insights()];
@@ -868,7 +877,16 @@ final class InterestTrends
             $keys = [];
         };
 
+        $pdo      = DB::connection()->getPdo();
+        $buffered = null;
+
         try {
+            // MySQL aduce implicit tot rezultatul în memoria PHP; aici se citește rând cu rând (rândurile sunt ordonate pe sesiune).
+            if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+                $buffered = (bool) $pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
+                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+            }
+
             foreach (DB::cursor($sql, $union->getBindings()) as $row) {
                 if ($cur !== null && $row->session_id !== $cur) {
                     $flush();
@@ -889,6 +907,10 @@ final class InterestTrends
             report($e);
 
             return null;
+        } finally {
+            if ($buffered !== null) {
+                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $buffered);
+            }
         }
 
         $pairs = array_filter($pairs, fn (int $sessions): bool => $sessions >= self::LINK_MIN_SESSIONS);

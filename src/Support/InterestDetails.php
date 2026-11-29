@@ -103,6 +103,52 @@ final class InterestDetails
             return $cached;
         }
 
+        return self::locked($key, function () use ($key, $section, $days, $device, $visitor, $node, $to): array {
+            if (($cached = Cache::get($key)) !== null) {
+                return $cached;
+            }
+
+            return self::compute($key, $section, $days, $device, $visitor, $node, $to);
+        });
+    }
+
+    /**
+     * Calculul sub un lacăt pe cheie, ca cererile paralele să nu refacă aceeași interogare scumpă: se așteaptă câteva secunde, apoi
+     * se calculează oricum (un lacăt rămas agățat nu blochează secțiunea). Magazinele de cache fără lacăt calculează direct.
+     *
+     * @param  callable(): array<string, mixed>  $compute
+     * @return array<string, mixed>
+     */
+    public static function locked(string $key, callable $compute): array
+    {
+        try {
+            $lock = Cache::lock($key.':lock', 60);
+        } catch (Throwable) {
+            return $compute();
+        }
+
+        $held = false;
+
+        try {
+            $held = $lock->block(5);
+        } catch (Throwable) {
+            // lacăt indisponibil sau timp expirat: se calculează fără el
+        }
+
+        try {
+            return $compute();
+        } finally {
+            if ($held) {
+                $lock->release();
+            }
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function compute(string $key, string $section, int $days, string $device, string $visitor, ?string $node, CarbonImmutable $to): array
+    {
         try {
             $result = ['available' => true] + match ($section) {
                 'node'       => self::node($days, $device, $visitor, $node, $to),
@@ -129,9 +175,34 @@ final class InterestDetails
             return ['available' => false];
         }
 
-        Cache::put($key, $result, now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15)));
+        if (($result['available'] ?? true) === false) {
+            return $result;
+        }
+
+        Cache::put($key, $result, self::ttl($section));
 
         return $result;
+    }
+
+    /** Comenzile anulate nu contează în rapoarte (aceleași statusuri ca în dashboard-ul MCP și la cele mai vândute). */
+    private const CANCELLED_STATUS_SLUGS = ['anulata', 'anulat-client'];
+
+    /** Condiție SQL (fără legături de parametri): comanda `$alias` nu are un status de anulare. */
+    private static function notCancelledSql(string $alias): string
+    {
+        return "COALESCE({$alias}.order_status_id, 0) NOT IN (SELECT id FROM site_orders_status WHERE slug IN ('".implode("','", self::CANCELLED_STATUS_SLUGS)."'))";
+    }
+
+    /** Secțiunile care depind de stoc se țin 15 minute; restul (zile închise, cheia poartă data) până la sfârșitul zilei. */
+    private const STOCK_SECTIONS = ['work', 'node', 'nodefull', 'products'];
+
+    private static function ttl(string $section): \DateTimeInterface
+    {
+        if (in_array($section, self::STOCK_SECTIONS, true)) {
+            return now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15));
+        }
+
+        return now('Europe/Bucharest')->endOfDay();
     }
 
     /**
@@ -149,7 +220,7 @@ final class InterestDetails
             return [];
         }
 
-        return self::tableRows($days, $device, $visitor, CarbonImmutable::today()->subDay());
+        return self::section('table', $days, $device, $visitor)['rows'] ?? [];
     }
 
     /** Cheia unui nod: `dimensiune:cheie`, doar dimensiunile cunoscute și caractere sigure. */
@@ -272,7 +343,7 @@ final class InterestDetails
         $before = null;
 
         foreach ($steps as $name => $value) {
-            $funnel[] = ['step' => $name, 'value' => $value, 'rate' => $before !== null && $before > 0 ? round($value / $before, 4) : null];
+            $funnel[] = ['step' => $name, 'value' => $value, 'rate' => $before !== null && $before > 0 && $value <= $before ? round($value / $before, 4) : null];
             $before   = $value;
         }
 
@@ -340,7 +411,7 @@ final class InterestDetails
         $paths = [];
 
         if ($dimension === 'category') {
-            foreach (self::paths($days, $device, $visitor, $to)['items'] as $item) {
+            foreach (self::section('paths', $days, $device, $visitor)['items'] ?? [] as $item) {
                 if ($item['id'] === $node) {
                     $paths = $item['next'];
                 }
@@ -660,7 +731,7 @@ final class InterestDetails
             $result[$dimension] = array_slice($items, 0, 12);
         }
 
-        return $result + ['revenue_total' => 0];
+        return $result;
     }
 
     /**
@@ -921,12 +992,13 @@ final class InterestDetails
         $min   = max(2, (int) config('nova-ai-report.interests.pairs_min_buyers', 10));
         $since = $to->subDays(364)->format('Y-m-d').' 00:00:00';
 
-        $oc = 'WITH oc AS (SELECT o.user_id, o.id AS order_id, o.created_at, p.category_id AS cat FROM site_orders o
+        $cancelled = self::notCancelledSql('o');
+        $oc        = "WITH oc AS (SELECT o.user_id, o.id AS order_id, o.created_at, p.category_id AS cat FROM site_orders o
                 JOIN site_orders_items i ON i.order_id = o.id AND i.deleted_at IS NULL
                 JOIN site_products_items pi ON pi.id = i.productitem_id JOIN site_products p ON p.id = pi.product_id
-                WHERE o.deleted_at IS NULL AND o.user_id IS NOT NULL AND o.created_at >= ? AND p.category_id IS NOT NULL
+                WHERE o.deleted_at IS NULL AND o.user_id IS NOT NULL AND o.created_at >= ? AND p.category_id IS NOT NULL AND {$cancelled}
                 GROUP BY o.user_id, o.id, o.created_at, p.category_id),
-            ord AS (SELECT user_id, order_id, DENSE_RANK() OVER (PARTITION BY user_id ORDER BY created_at, order_id) AS rk FROM (SELECT DISTINCT user_id, order_id, created_at FROM oc) x)';
+            ord AS (SELECT user_id, order_id, DENSE_RANK() OVER (PARTITION BY user_id ORDER BY created_at, order_id) AS rk FROM (SELECT DISTINCT user_id, order_id, created_at FROM oc) x)";
 
         $pairs = DB::select(
             $oc.' SELECT a.cat AS a, b.cat AS b, COUNT(DISTINCT a.user_id) AS buyers FROM oc a JOIN ord ra ON ra.order_id = a.order_id
@@ -963,7 +1035,7 @@ final class InterestDetails
              JOIN site_orders_items ib ON ib.order_id = ia.order_id AND ib.productitem_id > ia.productitem_id AND ib.deleted_at IS NULL
              JOIN site_orders o ON o.id = ia.order_id
              JOIN site_products_items pa ON pa.id = ia.productitem_id JOIN site_products_items pb ON pb.id = ib.productitem_id
-             WHERE ia.deleted_at IS NULL AND o.deleted_at IS NULL AND o.created_at BETWEEN ? AND ? AND pa.product_id <> pb.product_id
+             WHERE ia.deleted_at IS NULL AND o.deleted_at IS NULL AND '.self::notCancelledSql('o').' AND o.created_at BETWEEN ? AND ? AND pa.product_id <> pb.product_id
              GROUP BY pa.product_id, pb.product_id HAVING COUNT(DISTINCT ia.order_id) >= ? ORDER BY orders DESC LIMIT 40',
             [...InterestTrends::range($period['from'], $period['to']), $min],
         );
@@ -1106,7 +1178,7 @@ final class InterestDetails
         $period   = self::period($days, $to);
         $hasGeo   = Schema::hasColumn('kpi_sessions', 'region') && Schema::hasColumn('kpi_sessions', 'country');
         $delivery = DB::table('site_orders_shipping as sh')->join('site_orders as o', 'o.id', '=', 'sh.order_id')
-            ->whereNull('sh.deleted_at')->whereNull('o.deleted_at')->whereNotNull('sh.region')->where('sh.region', '<>', '')
+            ->whereNull('sh.deleted_at')->whereNull('o.deleted_at')->whereRaw(self::notCancelledSql('o'))->whereNotNull('sh.region')->where('sh.region', '<>', '')
             ->whereBetween('o.created_at', InterestTrends::range($period['from'], $period['to']))
             ->groupBy('sh.region')->selectRaw('sh.region AS region, COUNT(DISTINCT o.id) AS orders')->get();
         $merged    = self::mergeRegions($delivery, 'orders');
@@ -1134,11 +1206,35 @@ final class InterestDetails
         $per    = $keys === [] || $known->isEmpty() ? collect() : $base()->whereIn('ks.region', $known->pluck('region'))->whereIn('f.dim_key', $keys)
             ->groupBy('ks.region', 'f.dim_key')->selectRaw('ks.region AS region, f.dim_key AS k, COUNT(DISTINCT f.session_id) AS sessions')->get()->groupBy('region');
 
-        $regions = $known->map(fn ($r): array => [
-            'region'    => self::regionName((string) $r->region), 'sessions' => (int) $r->sessions, 'share' => $all > 0 ? round((int) $r->sessions / $all, 4) : 0.0,
-            'interests' => $per->get($r->region, collect())->sortByDesc(fn ($x): int => (int) $x->sessions)->take(2)
-                ->map(fn ($x): string => $labels[(string) $x->k]['label'] ?? (string) $x->k)->values()->all(),
-        ])->take(12)->values()->all();
+        $merged = [];
+
+        foreach ($known as $r) {
+            $name              = self::regionName((string) $r->region);
+            $merged[$name] ??= ['sessions' => 0, 'raw' => []];
+            $merged[$name]['sessions'] += (int) $r->sessions;
+            $merged[$name]['raw'][] = $r->region;
+        }
+
+        uasort($merged, fn (array $x, array $y): int => $y['sessions'] <=> $x['sessions']);
+
+        $regions = [];
+
+        foreach (array_slice($merged, 0, 12, true) as $name => $part) {
+            $perKey = [];
+
+            foreach ($part['raw'] as $raw) {
+                foreach ($per->get($raw, collect()) as $x) {
+                    $perKey[(string) $x->k] = ($perKey[(string) $x->k] ?? 0) + (int) $x->sessions;
+                }
+            }
+
+            arsort($perKey);
+
+            $regions[] = [
+                'region'    => (string) $name, 'sessions' => $part['sessions'], 'share' => $all > 0 ? round($part['sessions'] / $all, 4) : 0.0,
+                'interests' => array_map(fn ($k): string => $labels[(string) $k]['label'] ?? (string) $k, array_slice(array_keys($perKey), 0, 2)),
+            ];
+        }
 
         return [
             'geo'           => true, 'regions' => $regions, 'shipping' => $shipping, 'interested_sessions' => $all,

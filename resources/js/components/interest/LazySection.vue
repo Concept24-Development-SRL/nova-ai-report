@@ -20,6 +20,18 @@
  */
 const registry = new Set()
 let nextTimer = null
+let interacted = false
+
+/* Lanțul de încărcare pornește doar după ce utilizatorul a derulat (sau a folosit tastatura / atingerea) cel puțin o dată. */
+function markInteracted() {
+    if (interacted) return
+    interacted = true
+    ;['scroll', 'wheel', 'touchmove', 'keydown'].forEach(e => window.removeEventListener(e, markInteracted, true))
+    scheduleNext()
+}
+if (typeof window !== 'undefined') {
+    ['scroll', 'wheel', 'touchmove', 'keydown'].forEach(e => window.addEventListener(e, markInteracted, { passive: true, capture: true }))
+}
 
 function openNext() {
     nextTimer = null
@@ -29,7 +41,7 @@ function openNext() {
 }
 
 function scheduleNext() {
-    if (nextTimer === null && registry.size) nextTimer = setTimeout(openNext, 1200)
+    if (interacted && nextTimer === null && registry.size) nextTimer = setTimeout(openNext, 1200)
 }
 </script>
 
