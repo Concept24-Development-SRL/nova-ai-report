@@ -548,7 +548,7 @@
     "Monthly (on the 1st)": "Lunar (pe 1 ale lunii)",
     "Send by email": "Trimite pe email",
     "on every run": "la fiecare rulare",
-    "when the alert opens": "când se deschide alerta",
+    "when the alert opens": "o dată, când apare problema; încă o dată doar dacă reapare după ce s-a rezolvat",
     "Recipients": "Destinatari",
     "One email address per line, or separated by commas (max 10)": "O adresă de email pe rând sau separate prin virgulă (cel mult 10)",
     "The email contains the alert data, including customer data.": "Emailul conține datele din alertă, inclusiv date de client."
