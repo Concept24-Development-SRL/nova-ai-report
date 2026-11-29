@@ -42,6 +42,7 @@ import {
 import { Line, Bar } from 'vue-chartjs'
 import { t } from '../utils/i18n.js'
 import { formatValue, decimal } from '../utils/format.js'
+import { palette, chartBase } from '../utils/kpiTheme.js'
 
 ChartJS.register(
     CategoryScale,
@@ -54,7 +55,6 @@ ChartJS.register(
     Filler,
 )
 
-const DEFAULT_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
 
 /**
  * Convert a 6-digit hex color to an rgba() string with the given alpha.
@@ -97,8 +97,11 @@ const chartComponent = computed(() => (effectiveType.value === 'bar' ? Bar : Lin
 
 const usesSecondAxis = computed(() => props.metrics.some((m) => m.yAxisID === 'y1'))
 
+/** Culoarea din paleta temei (albastru, chihlimbar, gri-albăstrui…); `metric.color` o înlocuiește doar când e dată explicit. */
 function colorOf(metric, index) {
-    return metric.color ?? DEFAULT_PALETTE[index % DEFAULT_PALETTE.length]
+    const series = palette().series
+
+    return metric.color ?? series[index % series.length]
 }
 
 const chartData = computed(() => {
@@ -139,7 +142,7 @@ const chartData = computed(() => {
     return { labels, datasets }
 })
 
-const chartOptions = computed(() => ({
+const chartOptions = computed(() => { const base = chartBase(); return {
     responsive: true,
     maintainAspectRatio: false,
     interaction: {
@@ -150,19 +153,11 @@ const chartOptions = computed(() => ({
         legend: {
             position: 'top',
             labels: {
-                color: 'rgb(156 163 175)',
-                boxWidth: 12,
-                padding: 16,
-                font: { size: 12 },
+                ...base.legendLabels,
             },
         },
         tooltip: {
-            backgroundColor: 'rgba(17, 24, 39, 0.9)',
-            titleColor: 'rgb(243 244 246)',
-            bodyColor: 'rgb(209 213 219)',
-            borderColor: 'rgba(75 85 99 / 0.4)',
-            borderWidth: 1,
-            padding: 10,
+            ...base.tooltip,
             callbacks: {
                 label(ctx) {
                     const metric = props.metrics[ctx.datasetIndex]
@@ -175,23 +170,21 @@ const chartOptions = computed(() => ({
     scales: {
         x: {
             grid: {
-                color: 'rgba(156 163 175 / 0.1)',
+                color: base.grid,
                 drawTicks: false,
             },
             ticks: {
-                color: 'rgb(156 163 175)',
+                ...base.tick,
                 maxRotation: 45,
-                font: { size: 11 },
                 maxTicksLimit: 12,
             },
         },
         y: {
             grid: {
-                color: 'rgba(156 163 175 / 0.1)',
+                color: base.grid,
             },
             ticks: {
-                color: 'rgb(156 163 175)',
-                font: { size: 11 },
+                ...base.tick,
                 callback: (value) =>
                     typeof value === 'number' && value >= 1000
                         ? decimal(value, 0, 2)
@@ -205,10 +198,10 @@ const chartOptions = computed(() => ({
                     position: 'right',
                     beginAtZero: true,
                     grid: { drawOnChartArea: false },
-                    ticks: { color: 'rgb(156 163 175)', font: { size: 11 } },
+                    ticks: { ...base.tick },
                 },
             }
             : {}),
     },
-}))
+} })
 </script>

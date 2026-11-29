@@ -2,7 +2,7 @@
     <div class="space-y-6">
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -19,13 +19,13 @@
                 <KpiCard :label="t('Leads')" :value="kpi.leads" :previous="prev.leads" icon="fas fa-envelope" />
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Channels') }}</p>
                 <p class="nar-note mb-4">{{ t('Sessions by source / medium, with the orders and revenue of those sessions.') }}</p>
                 <DataTable :columns="channelColumns" :rows="data?.channels ?? []" :empty="t('No sessions in this period.')" />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Campaigns') }}</p>
                 <p class="nar-note mb-4">{{ t('Sessions that came with a campaign (utm_campaign).') }}<template v-if="data?.segmented">{{ ' ' }}{{ t('Costs cannot be split by segment, so cost, ROAS and cost per order are hidden while a segment is active.') }}</template></p>
                 <DataTable :columns="campaignColumns" :rows="data?.campaigns ?? []" :empty="t('No campaigns in this period.')">
@@ -37,13 +37,13 @@
                 </DataTable>
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('New users by first-visit source') }}</p>
                 <p class="nar-note mb-4">{{ t('Visitors whose very first visit fell in this period, grouped by the source of that visit, with the orders they placed in the period.') }}</p>
                 <DataTable :columns="newUserColumns" :rows="data?.new_users ?? []" :empty="t('No new users in this period.')" />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Leads — Daily Trend') }}</p>
                 <div class="nar-kpi-grid mb-4">
                     <KpiCard :label="t('Sign-ups')" :value="leadTotal('sign_up', 'current')" :previous="leadPrev('sign_up')" icon="fas fa-user-plus" />
@@ -64,7 +64,7 @@
                 <p v-else class="nar-text-muted py-6 text-center text-xs">{{ t('No leads in this period.') }}</p>
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Leads by source') }}</p>
                 <DataTable :columns="leadColumns" :rows="data?.leads?.by_source ?? []" :empty="t('No leads in this period.')" />
             </Card>

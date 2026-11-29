@@ -2,7 +2,7 @@
     <div class="space-y-6">
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -25,7 +25,7 @@
                 <KpiCard :label="t('Conversion from page')" :value="detail.conversion.conversion_rate" :previous="null" format="percent" icon="fas fa-receipt" />
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Page views — daily trend') }}</p>
                 <KpiTrendChart
                     :series="detail.series"
@@ -36,18 +36,18 @@
             </Card>
 
             <div class="nar-grid-2">
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-1">{{ t('Scroll depth') }}</p>
                     <p class="nar-note mb-4">{{ t('Share of page views whose visitor reached each scroll mark.') }}</p>
                     <DataTable :columns="scrollColumns" :rows="scrollRows" :empty="t('No data in this period.')" />
                 </Card>
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('Clicks by type') }}</p>
                     <DataTable :columns="clickColumns" :rows="clickRows" :empty="t('No data in this period.')" />
                 </Card>
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Content bands on the page') }}</p>
                 <p class="nar-note mb-4">{{ t('In page order: how many visitors saw each band and how many clicked it.') }}</p>
                 <DataTable :columns="bandColumns" :rows="detail.bands" :empty="t('No band views in this period.')">
@@ -56,7 +56,7 @@
             </Card>
 
             <div class="nar-grid-2">
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('Most clicked products') }}</p>
                     <DataTable :columns="productColumns" :rows="detail.products" :empty="t('No product clicks in this period.')">
                         <template #cell-product_name="{ row }">
@@ -64,7 +64,7 @@
                         </template>
                     </DataTable>
                 </Card>
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-1">{{ t('Conversion from this page') }}</p>
                     <p class="nar-note mb-4">{{ t('Sessions that viewed the page and what they did on the site in the same period.') }}</p>
                     <DataTable :columns="conversionColumns" :rows="conversionRows" />
@@ -82,12 +82,12 @@
                 <KpiCard :label="t('Entrance bounce rate')" :value="kpi.bounce_rate" :previous="prev.bounce_rate" format="percent" :inverse="true" icon="fas fa-undo" />
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <SectionHeading level="group" :title="mode === 'entrances' ? t('Entrances per day') : t('Page views per day')" />
                 <KpiTrendChart :series="data.series" :metrics="plotMetrics" type="line" :height="260" />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div class="nar-subtabs" style="margin: 0">
                         <button type="button" class="nar-subtab" :class="{ 'is-active': mode === 'viewed' }" @click="setMode('viewed')">{{ t('Viewed pages') }}</button>

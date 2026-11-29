@@ -2,7 +2,7 @@
     <div class="space-y-6">
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -16,7 +16,7 @@
                 <KpiCard :label="t('Result click rate')" :value="kpi.click_rate" :previous="prev.click_rate" format="percent" icon="fas fa-hand-pointer" />
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Searches — Daily Trend') }}</p>
                 <KpiTrendChart
                     v-if="series.length"
@@ -31,12 +31,12 @@
                 <p v-else class="nar-text-muted py-6 text-center text-xs">{{ t('No searches in this period.') }}</p>
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Top terms') }}</p>
                 <DataTable :columns="topColumns" :rows="data?.top_terms ?? []" :empty="t('No searches in this period.')" />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Searches with no results') }}</p>
                 <p class="nar-note mb-4">{{ t('Terms customers looked for and found nothing: candidates for new products, synonyms or redirects.') }}</p>
                 <DataTable :columns="zeroColumns" :rows="data?.zero_results ?? []" :empty="t('No searches without results in this period.')">

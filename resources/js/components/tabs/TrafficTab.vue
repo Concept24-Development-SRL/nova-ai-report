@@ -5,7 +5,7 @@ import axios from 'axios'
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
         <!-- Error -->
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -69,7 +69,7 @@ import axios from 'axios'
             </div>
 
             <!-- Sessions + Users trend -->
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">
                     {{ t('Sessions & Users — Daily Trend') }}
                 </p>
@@ -85,7 +85,7 @@ import axios from 'axios'
             </Card>
 
             <!-- Bounce rate trend (best-effort: only shown when data is present) -->
-            <Card v-if="hasBounceRateSeries" class="p-5">
+            <Card v-if="hasBounceRateSeries" class="nar-panel">
                 <p class="nar-card-title mb-4">
                     {{ t('Bounce Rate — Daily Trend') }}
                 </p>
@@ -99,13 +99,13 @@ import axios from 'axios'
 
             <!-- Breakdowns: Source + Medium -->
             <div class="nar-grid-2">
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">
                     {{ t('Top Sources') }}
                 </p>
                     <KpiPartitionChart :data="sourceData" :height="280" />
                 </Card>
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">
                     {{ t('Top Mediums') }}
                 </p>
@@ -117,7 +117,7 @@ import axios from 'axios'
             <template v-if="technology">
                 <h3 class="nar-section-title">{{ t('Technology and language') }}</h3>
                 <div class="nar-grid-2">
-                    <Card v-for="block in technologyBlocks" :key="block.key" class="p-5">
+                    <Card v-for="block in technologyBlocks" :key="block.key" class="nar-panel">
                         <p class="nar-card-title mb-4">{{ block.title }}</p>
                         <DataTable :columns="technologyColumns(block.label)" :rows="technology[block.key] ?? []" :empty="t('No sessions in this period.')" />
                     </Card>

@@ -51,7 +51,7 @@ import axios from 'axios'
                 </Card>
             </section>
 
-            <Card class="p-5 mb-6">
+            <Card class="nar-panel mb-6">
                 <h3 class="nar-card-title mb-4">{{ t('Daily Revenue & Orders') }}</h3>
                 <KpiTrendChart
                     :series="data.series ?? []"
@@ -64,7 +64,7 @@ import axios from 'axios'
                 />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <h3 class="nar-card-title mb-4">{{ t('Current vs. Previous Period') }}</h3>
                 <KpiComparisonTable :rows="comparisonRows" />
             </Card>

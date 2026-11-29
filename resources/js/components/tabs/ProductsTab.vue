@@ -5,7 +5,7 @@ import axios from 'axios'
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
         <!-- Error -->
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -87,7 +87,7 @@ import axios from 'axios'
             </section>
 
             <!-- Product tables (tab switcher) -->
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <!-- Tab buttons -->
                 <div class="flex flex-wrap gap-2 mb-5 border-b border-gray-200 dark:border-gray-700 pb-3">
                     <button

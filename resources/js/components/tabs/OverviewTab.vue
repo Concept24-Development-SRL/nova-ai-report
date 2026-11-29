@@ -63,7 +63,7 @@ import axios from 'axios'
                 </Card>
             </section>
 
-            <Card class="p-5 mb-6">
+            <Card class="nar-panel mb-6">
                 <h3 class="nar-card-title mb-4">{{ t('Revenue & Orders Trend') }}</h3>
                 <KpiTrendChart
                     :series="data.series ?? []"
@@ -76,7 +76,7 @@ import axios from 'axios'
                 />
             </Card>
 
-            <Card class="p-5" v-if="breakdownData.length > 0">
+            <Card class="nar-panel" v-if="breakdownData.length > 0">
                 <h3 class="nar-card-title mb-4">{{ t('Revenue by Traffic Source') }}</h3>
                 <div class="max-w-sm mx-auto">
                     <KpiPartitionChart :data="breakdownData" :height="280" />

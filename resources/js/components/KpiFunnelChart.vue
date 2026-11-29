@@ -31,7 +31,7 @@
                 />
                 <text
                     :x="LABEL_W - 14" :y="segment.midY" text-anchor="end" dominant-baseline="middle"
-                    class="fill-current text-gray-700 dark:text-gray-200" font-size="13.5" font-weight="500"
+                    class="nar-funnel-label" font-size="13.5" font-weight="500"
                 >{{ segment.label }}</text>
 
                 <!-- Segment body (front) and top rim (3D) -->
@@ -52,7 +52,7 @@
                 <g v-if="segment.next">
                     <text
                         :x="RIGHT_X" :y="segment.bottom + GAP / 2" dominant-baseline="middle" font-size="12"
-                        :class="segment.next.isBiggestDrop ? 'fill-current text-red-500 dark:text-red-400' : 'fill-current text-gray-500 dark:text-gray-400'"
+                        :class="segment.next.isBiggestDrop ? 'nar-funnel-drop' : 'nar-funnel-next'"
                         :font-weight="segment.next.isBiggestDrop ? 600 : 400"
                     >↓ {{ segment.next.rate }}% {{ t('continue') }}<tspan v-if="segment.next.isBiggestDrop" :x="RIGHT_X" dy="15">{{ t('biggest drop') }}</tspan></text>
                 </g>
@@ -88,7 +88,8 @@ const BOTTOM_W = 90
 const SEG_H = 42
 const GAP = 12
 const RIM = 7
-const COLORS = ['#F2873A', '#2F4F9E', '#2EC4C4', '#4B5563', '#8CC43F', '#8B5CF6', '#E8505B', '#0EA5E9']
+// Culori închise pe ambele teme (textul alb din segment cere contrast >= 4.5:1): albastrul accent, chihlimbar, gri-albăstrui.
+const COLORS = ['#2563EB', '#B45309', '#475569', '#1D4ED8', '#92400E', '#334155', '#1E3A8A', '#78350F']
 
 const hasData = computed(() => props.steps.length > 0)
 const first = computed(() => Number(props.steps[0]?.entered ?? 0))

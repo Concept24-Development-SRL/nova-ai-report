@@ -5,7 +5,7 @@ import axios from 'axios'
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
         <!-- Error -->
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -49,7 +49,7 @@ import axios from 'axios'
             </div>
 
             <!-- Events + Sessions trend -->
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">
                     {{ t('Events & Sessions — Daily Trend') }}
                 </p>
@@ -66,13 +66,13 @@ import axios from 'axios'
 
             <!-- Breakdowns: Event Types + Page Types -->
             <div class="nar-grid-2">
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">
                     {{ t('Top Events') }}
                 </p>
                     <KpiPartitionChart :data="eventsData" :height="280" />
                 </Card>
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">
                     {{ t('Page Types') }}
                 </p>
@@ -84,7 +84,7 @@ import axios from 'axios'
             <template v-if="behavior">
                 <h3 class="nar-section-title">{{ t('Page behavior') }}</h3>
 
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-1">{{ t('Scrolling by page type') }}</p>
                     <p class="nar-note mb-4">{{ t('Share of page views whose visitor scrolled to at least 50%, 75% and 100% of the page.') }}</p>
                     <DataTable :columns="scrollColumns" :rows="behavior.scroll" :empty="t('No data in this period.')">
@@ -92,7 +92,7 @@ import axios from 'axios'
                     </DataTable>
                 </Card>
 
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-1">{{ t('Repeated clicks') }}</p>
                     <p class="nar-note mb-4">{{ t('Elements clicked many times in a row, a sign the visitor expected something to happen.') }}</p>
                     <DataTable :columns="rageColumns" :rows="behavior.rage" :empty="t('No repeated clicks in this period.')">
@@ -102,13 +102,13 @@ import axios from 'axios'
 
                 <!-- Șase coloane: pe toată lățimea, una sub alta (pe jumătate de lățime ultima coloană ieșea din card). -->
                 <div class="space-y-6">
-                    <Card class="p-5">
+                    <Card class="nar-panel">
                         <p class="nar-card-title mb-4">{{ t('Most viewed content bands') }}</p>
                         <DataTable :columns="bandColumns" :rows="behavior.bands_top" :empty="t('No band views in this period.')">
                             <template #cell-block_id="{ row }"><a :href="bandUrl(row.block_id)" class="nar-product-link">#{{ row.block_id }}</a></template>
                         </DataTable>
                     </Card>
-                    <Card class="p-5">
+                    <Card class="nar-panel">
                         <p class="nar-card-title mb-1">{{ t('Seen but ignored bands') }}</p>
                         <p class="nar-note mb-4">{{ t('Many views, low click rate (at least 5 views, under 2% clicks).') }}</p>
                         <DataTable :columns="bandColumns" :rows="behavior.bands_ignored" :empty="t('No band views in this period.')">
@@ -118,11 +118,11 @@ import axios from 'axios'
                 </div>
 
                 <div class="nar-grid-2">
-                    <Card class="p-5">
+                    <Card class="nar-panel">
                         <p class="nar-card-title mb-4">{{ t('Filters used') }}</p>
                         <DataTable :columns="filterColumns" :rows="behavior.filters" :empty="t('No filters used in this period.')" />
                     </Card>
-                    <Card class="p-5">
+                    <Card class="nar-panel">
                         <p class="nar-card-title mb-1">{{ t('Pagination depth') }}</p>
                         <p class="nar-note mb-4">{{ t('Furthest listing page reached per session.') }}</p>
                         <DataTable :columns="paginationColumns" :rows="behavior.pagination" :empty="t('No pagination in this period.')" />

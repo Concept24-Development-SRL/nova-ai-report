@@ -47,16 +47,21 @@
 
         <!-- Active tab content -->
         <div style="padding: 15px 0 0">
-            <div v-if="showDateRange" class="flex justify-end mb-4">
-                <DateRangePicker v-model="dateRange" />
-            </div>
+            <KpiTabFrame
+                v-if="frameMeta"
+                :eyebrow="frameMeta.eyebrow"
+                :title="frameMeta.title"
+                :subtitle="frameMeta.subtitle"
+            >
+                <template v-if="showDateRange || showSegments" #filters>
+                    <DateRangePicker v-if="showDateRange" v-model="dateRange" />
+                    <SegmentBar v-if="showSegments" :date-range="dateRange" />
+                </template>
 
-            <SegmentBar v-if="showSegments" :date-range="dateRange" />
+                <component :is="currentTabComponent" :date-range="effectiveRange" />
+            </KpiTabFrame>
 
-            <component
-                :is="currentTabComponent"
-                :date-range="effectiveRange"
-            />
+            <component v-else :is="currentTabComponent" :date-range="effectiveRange" />
         </div>
     </div>
 </template>
@@ -67,6 +72,7 @@ import dayjs from 'dayjs'
 import { t } from '../utils/i18n.js'
 import DateRangePicker from '../components/DateRangePicker.vue'
 import SegmentBar from '../components/SegmentBar.vue'
+import KpiTabFrame from '../components/KpiTabFrame.vue'
 import { scope, segment, segmentKey, installSegmentInterceptor, removeSegmentInterceptor } from '../utils/segment.js'
 import OverviewTab from '../components/tabs/OverviewTab.vue'
 import SalesTab from '../components/tabs/SalesTab.vue'
@@ -132,6 +138,24 @@ const tabComponents = {
     funnels: FunnelsTab,
     interests: InterestsTab,
 }
+
+
+/** Antetul fiecărui tab KPI (Interese își are propriul antet): eticheta din eyebrow, titlul și ce întreabă tab-ul. */
+const FRAME_META = {
+    overview: { eyebrow: 'Prezentare', title: 'Prezentare generală', subtitle: 'Cum merge magazinul acum: vânzări, trafic, conversie și canalele prin care vin comenzile.' },
+    realtime: { eyebrow: 'Timp real', title: 'Ce se întâmplă acum', subtitle: 'Cine este pe site în acest moment, ce pagini vede și ce a făcut în ultimele minute.' },
+    sales: { eyebrow: 'Vânzări', title: 'Vânzări', subtitle: 'Cât s-a vândut, din câte comenzi și la ce valoare medie, față de perioada anterioară.' },
+    traffic: { eyebrow: 'Trafic', title: 'Trafic', subtitle: 'Câți vizitatori vin pe site, de pe ce dispozitive și cât de bine rămân.' },
+    acquisition: { eyebrow: 'Achiziție', title: 'De unde vin clienții', subtitle: 'Ce surse și campanii aduc vizitatori și comenzi, și care merită mai mult efort.' },
+    pages: { eyebrow: 'Pagini', title: 'Paginile site-ului', subtitle: 'Ce pagini sunt cele mai vizitate, pe care intră vizitatorii și de unde pleacă.' },
+    ux: { eyebrow: 'Comportament', title: 'Cum se poartă vizitatorii', subtitle: 'Cum folosesc vizitatorii meniul, pagina și site-ul, și unde se blochează.' },
+    events: { eyebrow: 'Evenimente', title: 'Evenimente măsurate', subtitle: 'Ce acțiuni fac vizitatorii pe site (clicuri, adăugări în coș, plăți) și cât de des.' },
+    products: { eyebrow: 'Produse', title: 'Produsele din listări', subtitle: 'Ce produse sunt văzute, ce produse sunt apăsate și care atrag atenția fără să convingă.' },
+    search: { eyebrow: 'Căutare', title: 'Căutarea pe site', subtitle: 'Ce caută vizitatorii, ce nu găsesc și cum își reformulează căutările.' },
+    retention: { eyebrow: 'Retenție', title: 'Clienți care se întorc', subtitle: 'Câți clienți și vizitatori revin după prima vizită sau comandă, pe luni.' },
+    funnels: { eyebrow: 'Pâlnii', title: 'Unde se pierd clienții', subtitle: 'Pașii de la vizită la comandă și locul unde pleacă cei mai mulți.' },
+}
+const frameMeta = computed(() => FRAME_META[activeTab.value] ?? null)
 
 const currentTabComponent = computed(() => tabComponents[activeTab.value])
 /** Perioada + cheia segmentului: tab-urile o urmăresc și reîncarcă datele când se schimbă segmentul. */

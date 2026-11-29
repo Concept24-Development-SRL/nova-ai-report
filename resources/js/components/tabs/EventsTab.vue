@@ -2,7 +2,7 @@
     <div class="space-y-6">
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -16,7 +16,7 @@
                 <p class="nar-page-path">{{ detail.event_name }}</p>
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Daily trend') }}</p>
                 <KpiTrendChart
                     :series="detail.series"
@@ -27,17 +27,17 @@
             </Card>
 
             <div class="nar-grid-2">
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('By page type') }}</p>
                     <DataTable :columns="pageTypeColumns" :rows="pageTypeRows" :empty="t('No data in this period.')" />
                 </Card>
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('By source / medium') }}</p>
                     <DataTable :columns="sourceColumns" :rows="detail.sources" :empty="t('No data in this period.')" />
                 </Card>
             </div>
 
-            <Card v-if="detail.products.length" class="p-5">
+            <Card v-if="detail.products.length" class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Top products') }}</p>
                 <DataTable :columns="productColumns" :rows="detail.products">
                     <template #cell-product_name="{ row }">
@@ -54,12 +54,12 @@
                 <KpiCard :label="t('Event types')" :value="kpi.event_types" :previous="prev.event_types" icon="fas fa-list" />
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <SectionHeading level="group" :title="t('Events per day')" />
                 <KpiTrendChart :series="data.series" :metrics="plotMetrics" type="line" :height="260" />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <SectionHeading level="group" :title="t('All events')" :note="`${t('Tick up to 10 events to compare them in the chart above; click a name for details.')}${data.users_available === false ? ' ' + t('Users and per-user figures are available for periods of up to 3 months.') : ''}`" />
 
                 <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">

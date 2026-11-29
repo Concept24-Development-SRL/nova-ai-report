@@ -2,7 +2,7 @@
     <div class="space-y-6">
         <div v-if="loading && !data" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <div v-else-if="error && !data" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error && !data" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -19,29 +19,29 @@
                 <KpiCard :label="t('Users in the last 30 minutes')" :value="data.active_30" :previous="null" icon="fas fa-users" />
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Page views per minute') }}</p>
                 <p class="nar-note mb-4">{{ t('Each bar is one minute, the most recent on the right.') }}</p>
                 <KpiTrendChart :series="data.per_minute" :metrics="[{ key: 'page_views', label: t('Page views'), color: '#3b82f6' }]" type="bar" :height="220" />
             </Card>
 
             <div class="nar-grid-2">
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('Sources') }}</p>
                     <DataTable :columns="sourceColumns" :rows="data.sources" :empty="t('No active sessions.')" />
                 </Card>
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('Devices') }}</p>
                     <KpiPartitionChart :data="deviceData" :height="220" />
                 </Card>
             </div>
 
             <div class="nar-grid-2">
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('Top events') }}</p>
                     <DataTable :columns="eventColumns" :rows="eventRows" :empty="t('No events in the last 30 minutes.')" />
                 </Card>
-                <Card class="p-5">
+                <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('Pages viewed now') }}</p>
                     <DataTable :columns="pageColumns" :rows="data.pages" :empty="t('No page views in the last 30 minutes.')">
                         <template #cell-title="{ row }">

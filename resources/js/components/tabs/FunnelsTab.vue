@@ -21,7 +21,7 @@ import axios from 'axios'
                 <Card
                     v-for="funnel in funnels"
                     :key="funnel.funnel_name"
-                    class="p-5"
+                    class="nar-panel"
                 >
                     <h3 class="nar-card-title mb-3">
                         {{ labelFunnel(funnel.funnel_name) }}

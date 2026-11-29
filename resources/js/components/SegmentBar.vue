@@ -24,7 +24,7 @@
                 <option v-for="option in sources" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
         </label>
-        <button v-if="isActive && scope !== 'none'" type="button" class="nar-back" @click="resetSegment">{{ t('Reset segments') }}</button>
+        <button v-if="isActive && scope !== 'none'" type="button" class="nar-k-chip" @click="resetSegment">{{ t('Reset segments') }}</button>
         <span v-if="note" class="nar-segments__note">{{ note }}</span>
     </div>
 </template>

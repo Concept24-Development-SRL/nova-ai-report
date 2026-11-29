@@ -9,7 +9,7 @@
 
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <div v-else-if="error" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="error" class="nar-k-error">
             {{ error }}
         </div>
 
@@ -23,19 +23,19 @@
                 <KpiCard :label="t('Median days to 2nd order')" :value="kpi.median_days_to_second_order" :previous="prev.median_days_to_second_order" icon="fas fa-hourglass-half" />
             </div>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Monthly cohorts: customers who ordered again') }}</p>
                 <p class="nar-note mb-4">{{ t('Rows are the month of the first order; columns are months since then (month 0 = 100%). Each cell is the share of the cohort that ordered in that month.') }}</p>
                 <CohortTable :cohorts="customers.cohorts" :size-label="t('Customers')" size-key="customers" period-prefix="M" :periods="customers.cohorts.months" />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Lifetime value per customer') }}</p>
                 <p class="nar-note mb-4">{{ t('Cumulative revenue per customer of the cohort, by months since the first order.') }}</p>
                 <CohortTable :cohorts="customers.cohorts" :size-label="t('Customers')" size-key="customers" period-prefix="M" :periods="customers.cohorts.months" value-key="ltv" format="currency" />
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Top customers by lifetime value') }}</p>
                 <p class="nar-note mb-4">{{ t('Only customer IDs are shown. Guest orders have no customer ID; they are identified by their first order.') }}</p>
                 <DataTable :columns="topColumns" :rows="customers.top_customers" :empty="t('No orders yet.')">
@@ -52,14 +52,14 @@
 
         <div v-if="visitorsLoading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
-        <div v-else-if="visitorsError" class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 nar-text-bad text-sm">
+        <div v-else-if="visitorsError" class="nar-k-error">
             {{ visitorsError }}
         </div>
 
         <KpiUnavailable v-else-if="visitors && visitors.available === false" />
 
         <template v-else-if="visitors">
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('New vs returning visitors — daily') }}</p>
                 <KpiTrendChart
                     v-if="visitors.series.length"
@@ -74,7 +74,7 @@
                 <p v-else class="nar-text-muted py-6 text-center text-xs">{{ t('No visitors in this period.') }}</p>
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('New visitors who came back') }}</p>
                 <p class="nar-note mb-4">{{ t('Share of the period’s new visitors with another session at least 1 / 7 / 30 days later. Only visitors whose window has already ended are counted.') }}</p>
                 <DataTable :columns="rateColumns" :rows="visitors.return_rates" :empty="t('No visitors in this period.')">
@@ -83,7 +83,7 @@
                 </DataTable>
             </Card>
 
-            <Card class="p-5">
+            <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Weekly cohorts: visitors who came back') }}</p>
                 <p class="nar-note mb-4">{{ t('Rows are the week of the first visit; columns are weeks since then (week 0 = 100%).') }}</p>
                 <CohortTable :cohorts="visitors.cohorts" :size-label="t('Visitors')" size-key="visitors" period-prefix="W" :periods="visitors.cohorts.weeks" />
@@ -161,15 +161,15 @@ const CohortTable = {
                 ? Math.max(1, ...rows.flatMap((r) => r[p.valueKey].filter((v) => v !== null)))
                 : 100
 
-            return h('div', { class: 'overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700' }, h('table', { class: 'w-full text-sm nar-cohort' }, [
+            return h('div', { class: 'nar-table-wrap' }, h('table', { class: 'nar-table nar-cohort' }, [
                 h('thead', h('tr', [
-                    h('th', { scope: 'col', class: 'px-3 py-2 text-left text-xs uppercase nar-text-strong' }, t('Cohort')),
-                    h('th', { scope: 'col', class: 'px-3 py-2 text-right text-xs uppercase nar-text-strong' }, p.sizeLabel),
-                    ...p.periods.map((i) => h('th', { scope: 'col', class: 'px-3 py-2 text-right text-xs nar-text-strong' }, `${p.periodPrefix}${i}`)),
+                    h('th', { scope: 'col', style: { textAlign: 'left' } }, t('Cohort')),
+                    h('th', { scope: 'col', style: { textAlign: 'right' } }, p.sizeLabel),
+                    ...p.periods.map((i) => h('th', { scope: 'col', style: { textAlign: 'right' } }, `${p.periodPrefix}${i}`)),
                 ])),
                 h('tbody', rows.map((row) => h('tr', [
-                    h('th', { scope: 'row', class: 'px-3 py-2 text-left font-medium nar-text-strong' }, row.cohort),
-                    h('td', { class: 'px-3 py-2 text-right tabular-nums nar-text-strong' }, formatValue(row[p.sizeKey], 'number')),
+                    h('th', { scope: 'row', style: { textAlign: 'left', fontWeight: 500 } }, row.cohort),
+                    h('td', { style: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } }, formatValue(row[p.sizeKey], 'number')),
                     ...row[p.valueKey].map((value) => value === null
                         ? h('td', { class: 'nar-cohort__cell nar-text-muted' }, '·')
                         : h('td', {

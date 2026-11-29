@@ -1,3 +1,23 @@
+/* ---------------------------------------------------------------------------------------------------------------
+   Tokenii de design ai tab-urilor KPI și ai sferei de interese (.isf): aceleași valori pe ambele, tema urmărește Nova (html.dark).
+   Fontul e cel al CMS-ului (Nova): nu se încarcă alt font; ierarhia vine din mărime, grosime și litere mari.
+   --------------------------------------------------------------------------------------------------------------- */
+.isf, .nar-k {
+    --isf-font-head: inherit; --isf-font-mono: inherit;
+    --isf-bg1: #F8FAFC; --isf-bg2: #FFFFFF; --isf-panel: #FFFFFF; --isf-panel-2: #F1F5F9; --isf-line: #E2E8F0; --isf-line-2: #CBD5E1;
+    --isf-text: #0F172A; --isf-strong: #0F172A; --isf-mut: #475569; --isf-mut-2: #64748B; --isf-warm: #B45309; --isf-cool: #1D4ED8;
+    --isf-accent: #2563EB; --isf-accent-soft: #DBEAFE; --isf-accent-line: #93C5FD; --isf-link: #1D4ED8; --isf-link-h: #1E3A8A;
+    --isf-stage-1: rgba(37,99,235,.08); --isf-stage-2: #F8FAFC; --isf-tip: rgba(255,255,255,.97); --isf-hover: #F1F5F9;
+    --isf-insight-1: rgba(217,119,6,.10); --isf-insight-line: #FCD34D; --isf-err: #B91C1C; --isf-up: #D97706; --isf-down: #2563EB; --isf-flat: #64748B;
+    --isf-shadow: 0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.08); }
+.dark .isf, .dark .nar-k {
+    --isf-bg1: #060A13; --isf-bg2: #0E1A33; --isf-panel: rgba(13,21,38,.9); --isf-panel-2: #0A1120; --isf-line: #1F2B44; --isf-line-2: #2A3A57;
+    --isf-text: #E6EDF7; --isf-strong: #FFFFFF; --isf-mut: #9FB0C9; --isf-mut-2: #8EA3C2; --isf-warm: #F5C46B; --isf-cool: #8CC4FF;
+    --isf-accent: #4EA8FF; --isf-accent-soft: #163563; --isf-accent-line: #3A6FB8; --isf-link: #7DB8FF; --isf-link-h: #B7D7FF;
+    --isf-stage-1: rgba(30,64,128,.35); --isf-stage-2: #070C17; --isf-tip: rgba(7,12,23,.94); --isf-hover: #111c33;
+    --isf-insight-1: rgba(245,165,36,.08); --isf-insight-line: #4A3A1C; --isf-err: #FFB4A8; --isf-up: #F5A524; --isf-down: #4EA8FF; --isf-flat: #C9D6EA;
+    --isf-shadow: none; }
+
 /* nova-ai-report tool styles. */
 
 /* Responsive KPI card grid — Tailwind responsive utilities like
@@ -921,119 +941,145 @@
 .nar-funnel-title { color: #374151; }
 .dark .nar-funnel-title { color: #e5e7eb; }
 
-
 /* ---------------------------------------------------------------------------------------------------------------
-   KPI tabs. Responsive (sm:/lg:) and dark: utilities are not compiled into the package bundle, so the grid and the
-   theme-dependent colours live here. Contrast >= 4.5:1 on white (light) and on the dark card surface.
+   KPI tabs, înfășurate în .nar-k (KpiTabFrame.vue): aceeași schemă ca Interese. Responsive (sm:/lg:) și dark: din
+   Tailwind nu se compilează în pachet, deci grilele și culorile dependente de temă stau aici. Contrast >= 4.5:1.
    --------------------------------------------------------------------------------------------------------------- */
-.nar-kpi-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.nar-k {
+    background: radial-gradient(1200px 700px at 50% 0%, var(--isf-bg2) 0%, var(--isf-bg1) 62%); color: var(--isf-text);
+    box-shadow: var(--isf-shadow); border: 1px solid var(--isf-line); font-size: 14px; line-height: 1.5;
+    border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 18px; position: relative; min-width: 0;
+}
+.nar-k *, .nar-k *::before, .nar-k *::after { box-sizing: border-box; }
+.nar-k button { font: inherit; cursor: pointer; }
+.nar-k button:focus-visible, .nar-k input:focus-visible, .nar-k select:focus-visible, .nar-k a:focus-visible,
+.nar-k label:focus-within { outline: 2px solid var(--isf-accent); outline-offset: 2px; }
+.nar-k a { color: var(--isf-link); } .nar-k a:hover { color: var(--isf-link-h); }
+.nar-k h2, .nar-k h3, .nar-k p { margin: 0; }
+.nar-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; margin: 0; padding: 0; }
+
+.nar-k-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.nar-k-eyebrow { display: flex; align-items: center; gap: 8px; font-family: var(--isf-font-mono); font-size: 11px; color: var(--isf-mut-2); letter-spacing: .08em; text-transform: uppercase; }
+.nar-k-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--isf-accent); box-shadow: 0 0 12px var(--isf-accent); }
+.nar-k-h1 { font-family: var(--isf-font-head); font-weight: 600; font-size: 20px; letter-spacing: -.01em; line-height: 1.3; color: var(--isf-strong); }
+.nar-k-sub { color: var(--isf-mut); font-size: 13px; }
+.nar-k-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.nar-k-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* Filtre: pastile și chip-uri (țintă 44px), ca în Interese */
+.nar-drp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nar-drp__group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nar-k-seg { display: flex; flex-wrap: wrap; padding: 3px; background: var(--isf-panel-2); border: 1px solid var(--isf-line); border-radius: 9px; gap: 2px; }
+.nar-k-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nar-k-pill, .nar-k-chip { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; font-size: 13px; border: 1px solid transparent; background: transparent; color: var(--isf-mut); border-radius: 7px; white-space: nowrap; cursor: pointer; }
+.nar-k-chip { border-color: var(--isf-line-2); background: var(--isf-panel-2); border-radius: 999px; }
+.nar-k-pill.is-on, .nar-k-chip.is-on { border-color: var(--isf-accent-line); background: var(--isf-accent-soft); color: var(--isf-strong); }
+.nar-k-pill:hover, .nar-k-chip:hover { color: var(--isf-strong); }
+.nar-k-input, .nar-segments__field select { min-height: 32px; padding: 0 28px 0 10px; background-color: var(--isf-panel-2); color: var(--isf-text); border: 1px solid var(--isf-line-2); border-radius: 8px; font: inherit; font-size: 13px; box-shadow: none; }
+.nar-k-mono { font-family: var(--isf-font-mono); font-size: 12px; color: var(--isf-mut-2); }
+.nar-segments { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.nar-segments.is-disabled { opacity: .6; }
+.nar-segments__field { display: flex; flex-direction: column; gap: 3px; font-family: var(--isf-font-mono); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--isf-mut-2); }
+.nar-segments__field select { min-width: 9.5rem; max-width: 16rem; text-transform: none; letter-spacing: 0; }
+.nar-segments__field select:disabled { cursor: not-allowed; }
+.nar-segments__note { font-size: 12px; color: var(--isf-mut-2); }
+
+.nar-kpi-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @media (min-width: 640px)  { .nar-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .nar-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
-.nar-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.nar-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (min-width: 768px) { .nar-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-.nar-text-muted  { color: #6b7280; }
-.nar-text-strong { color: #374151; }
-.nar-text-good   { color: #15803d; }
-.nar-text-bad    { color: #b91c1c; }
-.dark .nar-text-muted  { color: #9ca3af; }
-.dark .nar-text-strong { color: #e5e7eb; }
-.dark .nar-text-good   { color: #4ade80; }
-.dark .nar-text-bad    { color: #f87171; }
+.nar-text-muted  { color: var(--isf-mut, #6b7280); }
+.nar-text-strong { color: var(--isf-text, #374151); }
+.nar-text-good   { color: var(--isf-good, #15803d); }
+.nar-text-bad    { color: var(--isf-bad, #b91c1c); }
+.nar-k { --isf-good: #15803D; --isf-bad: #B91C1C; }
+.dark .nar-k { --isf-good: #4ADE80; --isf-bad: #FFB4A8; }
 
-.nar-card-title { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: #1f2937; }
-.dark .nar-card-title { color: #f3f4f6; }
+/* Carduri (panouri): aspectul isf-card; suprascrie fundalul și umbra cardului Nova */
+.nar-k .nar-panel.nar-panel { padding: 16px; background: var(--isf-panel); border: 1px solid var(--isf-line); border-radius: 18px; box-shadow: none; min-width: 0; color: var(--isf-text); }
+/* Spațierea dintre blocuri e a cadrului, nu a utilitarelor Tailwind (space-y-*, mb-* nu ajung în bundle-ul pachetului):
+   16px între blocurile filei, între cardurile alăturate și în zonele marcate space-y-6. :where() ține specificitatea
+   la zero, ca o margine pusă explicit pe un element să câștige. */
+.nar-k-body > * > :where(* + *),
+.nar-k :where(.space-y-6) > :where(* + *),
+.nar-k :where(.nar-panel + .nar-panel),
+.nar-k :where(section + section) { margin-top: 16px; }
+.nar-card-title { font-family: var(--isf-font-head); font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--isf-strong); }
 
-/* Compact KPI card */
-.nar-kpi-card { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem; min-width: 0; }
-.nar-kpi-card__label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #4b5563; }
-.dark .nar-kpi-card__label { color: #9ca3af; }
-.nar-kpi-card__value { font-size: 1.375rem; font-weight: 700; line-height: 1.2; color: #111827; font-variant-numeric: tabular-nums; }
-.dark .nar-kpi-card__value { color: #f3f4f6; }
+/* Plăcile de indicatori (aspectul plăcilor din Interese) */
+.nar-kpi-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; min-width: 0; background: var(--isf-panel); border: 1px solid var(--isf-line); border-radius: 16px; }
+.nar-kpi-card--tile { background: var(--isf-panel-2); }
+.nar-kpi-card__label { font-family: var(--isf-font-mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--isf-mut-2); }
+.nar-kpi-card__value { font-family: var(--isf-font-head); font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--isf-strong); font-variant-numeric: tabular-nums; }
+.nar-delta { display: inline-flex; align-items: center; gap: 0.2rem; padding: 1px 8px; border-radius: 9999px; font-weight: 600; }
+.nar-delta--good    { background: rgba(21, 128, 61, .12); color: var(--isf-good); }
+.nar-delta--bad     { background: rgba(185, 28, 28, .12); color: var(--isf-bad); }
+.nar-delta--neutral { background: var(--isf-panel-2); color: var(--isf-mut); }
+.dark .nar-delta--good { background: rgba(74, 222, 128, .14); }
+.dark .nar-delta--bad  { background: rgba(255, 180, 168, .14); }
 
-.nar-delta { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.0625rem 0.4rem; border-radius: 9999px; font-weight: 600; }
-.nar-delta--good    { background: #dcfce7; color: #166534; }
-.nar-delta--bad     { background: #fee2e2; color: #991b1b; }
-.nar-delta--neutral { background: #f3f4f6; color: #4b5563; }
-.dark .nar-delta--good    { background: rgba(34, 197, 94, 0.18); color: #86efac; }
-.dark .nar-delta--bad     { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-.dark .nar-delta--neutral { background: rgba(156, 163, 175, 0.18); color: #d1d5db; }
-
-/* Sales channels block (Overview) */
-/* Titlu de secțiune: separat de blocul de deasupra printr-o linie, ca împărțirea paginii să se vadă dintr-o privire. */
-.nar-section-title { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; color: #111827; margin: 0.5rem 0 1rem; padding-top: 1.25rem; border-top: 1px solid var(--ai-border); }
-.dark .nar-section-title { color: #f3f4f6; }
-.nar-channel-group { margin-bottom: 1.25rem; }
-.nar-channel-group__title { font-size: 0.8125rem; font-weight: 600; color: #374151; margin-bottom: 0.5rem; }
-.dark .nar-channel-group__title { color: #d1d5db; }
-.nar-note { margin-top: 0.25rem; font-size: 0.8125rem; line-height: 1.5; color: #6b7280; max-width: 75ch; }
-.dark .nar-note { color: #9ca3af; }
-
-/* SectionHeading.vue: titlu + notă explicativă, nota înaintea cifrelor. */
-.nar-heading { margin-bottom: 1rem; }
-.nar-heading--section { margin-top: 0.5rem; padding-top: 1.25rem; border-top: 1px solid var(--ai-border); }
-.nar-heading__title { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; color: #111827; }
-.nar-heading--group .nar-heading__title { font-size: 0.9375rem; color: #1f2937; }
-.nar-heading__note { margin-top: 0.25rem; font-size: 0.8125rem; line-height: 1.5; color: #6b7280; max-width: 75ch; }
-.dark .nar-heading__title { color: #f3f4f6; }
-.dark .nar-heading__note { color: #9ca3af; }
-/* Primul element din container (începutul unui tab, rândul de antet din Timp real): fără linie de separare. */
+/* Titluri de secțiune și note */
+.nar-heading { margin-bottom: 12px; }
+.nar-heading--section { margin-top: 6px; padding-top: 18px; border-top: 1px solid var(--isf-line); }
+.nar-heading__title, .nar-section-title { font-family: var(--isf-font-head); font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--isf-strong); }
+.nar-section-title { margin: 6px 0 12px; padding-top: 18px; border-top: 1px solid var(--isf-line); }
 .nar-section-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.nar-heading--group .nar-heading__title { font-size: 16px; }
+.nar-heading__note, .nar-note { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--isf-mut); max-width: 75ch; }
+.nar-channel-group { margin-bottom: 1.25rem; }
+.nar-channel-group__title { font-size: 13px; font-weight: 600; color: var(--isf-text); margin-bottom: 0.5rem; }
 
-/* Panou cu un grup de cifre înrudite: un singur card, cifrele ca plăci în interior (fără carduri în carduri). */
-.nar-panel { padding: 1.25rem 1.5rem; }
-.nar-panel + .nar-panel { margin-top: 1rem; }
-.nar-tile-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.nar-kpi-card--tile { background: var(--ai-bg-muted); border-radius: 0.5rem; }
+.nar-tile-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.nar-source-list { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--isf-text); }
+.nar-source-list li { display: flex; justify-content: space-between; gap: 12px; }
 
-/* Pâlnia: cel mult la mărimea desenului (600px), ca textele să nu crească odată cu ecranul. */
+/* Tabele: scroll în propria cutie, antet mono mic cu litere mari, hover pe rând */
+.nar-table-wrap { overflow-x: auto; border: 1px solid var(--isf-line); border-radius: 14px; max-width: 100%; }
+.nar-table { width: 100%; font-size: 14px; border-collapse: collapse; color: var(--isf-text); }
+.nar-table th { padding: 10px 16px; background: var(--isf-panel-2); border-bottom: 1px solid var(--isf-line); font-family: var(--isf-font-mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--isf-mut-2); }
+.nar-table td { padding: 10px 16px; border-bottom: 1px solid var(--isf-line); color: var(--isf-text); }
+.nar-table tbody tr:last-child td { border-bottom: 0; }
+.nar-table tbody tr:hover { background: var(--isf-hover); }
+.nar-table td.nar-table__empty { padding: 24px 16px; text-align: center; font-size: 12px; color: var(--isf-mut); }
+
+/* Pâlnia: cel mult la mărimea desenului (640px) */
 .nar-funnel-svg { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
-.nar-source-list { display: flex; flex-direction: column; gap: 0.125rem; font-size: 0.8125rem; color: #374151; }
-.dark .nar-source-list { color: #e5e7eb; }
-.nar-source-list li { display: flex; justify-content: space-between; gap: 0.75rem; }
+.nar-funnel-label { fill: var(--isf-text); }
+.nar-funnel-next { fill: var(--isf-mut); }
+.nar-funnel-drop { fill: var(--isf-bad); }
 
 /* Products tab */
-.nar-ptab { color: #4b5563; }
-.nar-ptab:hover { background: #f3f4f6; }
-.dark .nar-ptab { color: #d1d5db; }
-.dark .nar-ptab:hover { background: #374151; }
-.nar-product-link { color: #1d4ed8; text-decoration: none; }
+.nar-ptab { color: var(--isf-mut); }
+.nar-ptab:hover { background: var(--isf-hover); }
+.nar-product-link { color: var(--isf-link); text-decoration: none; }
 .nar-product-link:hover { text-decoration: underline; }
-.dark .nar-product-link { color: #93c5fd; }
 
 /* Realtime + Pages tabs */
-.nar-live { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: #6b7280; }
-.dark .nar-live { color: #9ca3af; }
-.nar-live__dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: #16a34a; animation: nar-pulse 2s ease-in-out infinite; }
+.nar-live { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 12px; color: var(--isf-mut); }
+.nar-live__dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: var(--isf-good); animation: nar-pulse 2s ease-in-out infinite; }
 @keyframes nar-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .nar-live__dot { animation: none; } }
-.nar-back { display: inline-flex; align-items: center; gap: 0.35rem; background: none; border: 0; padding: 0.25rem 0; cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: #1d4ed8; }
+.nar-back { display: inline-flex; align-items: center; gap: 0.35rem; background: none; border: 0; padding: 0.25rem 0; min-height: 44px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--isf-link); }
 .nar-back:hover { text-decoration: underline; }
-.dark .nar-back { color: #93c5fd; }
-.nar-page-path { font-size: 0.75rem; color: #6b7280; word-break: break-all; }
-.dark .nar-page-path { color: #9ca3af; }
+.nar-back:disabled { opacity: 0.4; cursor: default; text-decoration: none; }
+.nar-page-path { font-size: 12px; color: var(--isf-mut); word-break: break-all; }
 button.nar-product-link { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font: inherit; }
 .nar-sort { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
 .nar-sort:hover { text-decoration: underline; }
-.nar-back:disabled { opacity: 0.4; cursor: default; text-decoration: none; }
 
 /* Retention tab: cohort cells (one-colour intensity; the value is always written in the cell) */
 .nar-cohort th, .nar-cohort td { white-space: nowrap; }
-.nar-cohort__cell { padding: 0.5rem 0.75rem; text-align: right; font-variant-numeric: tabular-nums; border-left: 1px solid rgba(156, 163, 175, 0.25); }
-
-/* Segment bar */
-.nar-segments { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; margin-bottom: 1rem; padding: 0.625rem 0.75rem; border: 1px solid #e5e7eb; border-radius: 0.5rem; background: #f9fafb; }
-.dark .nar-segments { border-color: #374151; background: #1f2937; }
-.nar-segments.is-disabled { opacity: 0.6; }
-.nar-segments__field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #4b5563; }
-.dark .nar-segments__field { color: #9ca3af; }
-.nar-segments__field select { min-width: 9.5rem; max-width: 16rem; padding: 0.3rem 1.75rem 0.3rem 0.5rem; font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: #111827; background-color: #fff; border: 1px solid #d1d5db; border-radius: 0.375rem; }
-.dark .nar-segments__field select { color: #f3f4f6; background-color: #111827; border-color: #4b5563; }
-.nar-segments__field select:disabled { cursor: not-allowed; }
-.nar-segments__note { font-size: 0.75rem; color: #6b7280; }
-.dark .nar-segments__note { color: #9ca3af; }
-
+.nar-cohort tbody th { padding: 10px 16px; background: transparent; border-bottom: 1px solid var(--isf-line); font-family: inherit; font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--isf-strong); }
+.nar-k-error { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--isf-err); color: var(--isf-err); font-size: 13px; }
+.nar-cohort__cell { padding: 0.5rem 0.75rem; text-align: right; font-variant-numeric: tabular-nums; border-left: 1px solid var(--isf-line); }
 .nar-plot-col { white-space: nowrap; }
 .nar-plot-col svg { display: inline-block; vertical-align: -2px; margin-right: 0.25rem; }
-.nar-plot-col span { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.nar-plot-col span { font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+
+@media (max-width: 640px) {
+    .nar-k { padding: 14px; border-radius: 14px; }
+    .nar-k-h1 { font-size: 18px; }
+    .nar-k-pill, .nar-k-chip { padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .nar-k *, .nar-k *::before { animation: none !important; transition: none !important; } }

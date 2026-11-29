@@ -1,18 +1,18 @@
 <template>
-    <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-        <table class="w-full text-sm">
+    <div class="nar-table-wrap">
+        <table class="nar-table">
             <thead>
-                <tr class="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                    <th class="text-left px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                <tr>
+                    <th class="text-left">
                         {{ t('Metric') }}
                     </th>
-                    <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                    <th class="text-right">
                         {{ t('Current') }}
                     </th>
-                    <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                    <th class="text-right">
                         {{ t('Previous') }}
                     </th>
-                    <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                    <th class="text-right">
                         Δ%
                     </th>
                 </tr>
@@ -21,19 +21,18 @@
                 <tr
                     v-for="(row, index) in rows"
                     :key="index"
-                    class="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
-                    <td class="px-4 py-2.5 nar-text-strong font-medium">
+                    <td class="font-medium">
                         {{ row.label }}
                     </td>
-                    <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong font-semibold">
+                    <td class="text-right tabular-nums font-semibold">
                         {{ formatValue(row.current, row.format, row.currency) }}
                     </td>
-                    <td class="px-4 py-2.5 text-right tabular-nums nar-text-muted">
+                    <td class="text-right tabular-nums nar-text-muted">
                         {{ formatValue(row.previous, row.format, row.currency) }}
                     </td>
                     <td
-                        class="px-4 py-2.5 text-right tabular-nums font-medium"
+                        class="text-right tabular-nums font-medium"
                         :class="deltaClass(row)"
                     >
                         {{ rowDelta(row) }}
@@ -41,7 +40,7 @@
                 </tr>
 
                 <tr v-if="!rows || rows.length === 0">
-                    <td colspan="4" class="px-4 py-6 text-center nar-text-muted text-sm italic">
+                    <td colspan="4" class="nar-table__empty">
                         {{ t('No data available') }}
                     </td>
                 </tr>

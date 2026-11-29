@@ -19,19 +19,10 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut, Pie } from 'vue-chartjs'
 import { t } from '../utils/i18n.js'
 import { decimal } from '../utils/format.js'
+import { palette, chartBase } from '../utils/kpiTheme.js'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
-const DEFAULT_PALETTE = [
-    '#3b82f6',
-    '#10b981',
-    '#f59e0b',
-    '#ef4444',
-    '#8b5cf6',
-    '#06b6d4',
-    '#ec4899',
-    '#84cc16',
-]
 
 const props = defineProps({
     data: {
@@ -70,9 +61,9 @@ const chartData = computed(() => {
             {
                 data: props.data.map((item) => item.value ?? 0),
                 backgroundColor: props.data.map(
-                    (item, i) => item.color ?? DEFAULT_PALETTE[i % DEFAULT_PALETTE.length],
+                    (item, i) => item.color ?? palette().series[i % palette().series.length],
                 ),
-                borderColor: 'rgba(17, 24, 39, 0.08)',
+                borderColor: palette().tip,
                 borderWidth: 2,
                 hoverOffset: 6,
             },
@@ -80,7 +71,7 @@ const chartData = computed(() => {
     }
 })
 
-const chartOptions = computed(() => ({
+const chartOptions = computed(() => { const base = chartBase(); return {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -88,19 +79,12 @@ const chartOptions = computed(() => ({
             display: props.showLegend,
             position: 'bottom',
             labels: {
-                color: 'rgb(156 163 175)',
-                boxWidth: 12,
+                ...base.legendLabels,
                 padding: 14,
-                font: { size: 12 },
             },
         },
         tooltip: {
-            backgroundColor: 'rgba(17, 24, 39, 0.9)',
-            titleColor: 'rgb(243 244 246)',
-            bodyColor: 'rgb(209 213 219)',
-            borderColor: 'rgba(75 85 99 / 0.4)',
-            borderWidth: 1,
-            padding: 10,
+            ...base.tooltip,
             callbacks: {
                 label(ctx) {
                     const value = ctx.parsed
@@ -110,5 +94,5 @@ const chartOptions = computed(() => ({
             },
         },
     },
-}))
+} })
 </script>

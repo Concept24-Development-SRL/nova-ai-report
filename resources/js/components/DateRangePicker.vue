@@ -1,96 +1,79 @@
 <template>
-    <div class="flex flex-wrap items-center gap-2 p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 text-sm">
-        <!-- Preset buttons -->
-        <div class="flex items-center gap-1 flex-wrap">
+    <div class="nar-drp">
+        <div class="nar-k-seg" role="group" :aria-label="t('Period')">
             <button
                 v-for="preset in presets"
                 :key="preset.key"
-                class="px-3 py-1.5 rounded border text-xs font-medium transition-colors"
-                :class="activePreset === preset.key
-                    ? 'bg-primary-500 border-primary-500 text-white'
-                    : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 nar-text-strong hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400'"
+                type="button"
+                class="nar-k-pill"
+                :class="{ 'is-on': activePreset === preset.key }"
+                :aria-pressed="String(activePreset === preset.key)"
                 @click="selectPreset(preset.key)"
             >
                 {{ t(preset.label) }}
             </button>
         </div>
 
-        <!-- Custom date inputs -->
-        <template v-if="activePreset === 'custom'">
-            <div class="flex items-center gap-1.5 border-l border-gray-200 dark:border-gray-600 pl-2">
-                <input
-                    type="date"
-                    :value="local.from"
-                    class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    @change="onCustomDate('from', $event.target.value)"
-                />
-                <span class="nar-text-muted text-xs">→</span>
-                <input
-                    type="date"
-                    :value="local.to"
-                    class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    @change="onCustomDate('to', $event.target.value)"
-                />
-            </div>
-        </template>
+        <div v-if="activePreset === 'custom'" class="nar-drp__group">
+            <input
+                type="date"
+                :value="local.from"
+                class="nar-k-input"
+                :aria-label="t('From')"
+                @change="onCustomDate('from', $event.target.value)"
+            />
+            <span class="nar-text-muted" aria-hidden="true">→</span>
+            <input
+                type="date"
+                :value="local.to"
+                class="nar-k-input"
+                :aria-label="t('To')"
+                @change="onCustomDate('to', $event.target.value)"
+            />
+        </div>
 
-        <!-- Compare toggle -->
-        <div class="flex items-center gap-1.5 border-l border-gray-200 dark:border-gray-600 pl-2">
-            <label class="flex items-center gap-1.5 cursor-pointer select-none nar-text-strong text-xs font-medium">
+        <div class="nar-drp__group">
+            <label class="nar-k-chip" :class="{ 'is-on': compareEnabled }">
                 <input
                     type="checkbox"
                     :checked="compareEnabled"
-                    class="rounded border-gray-300 dark:border-gray-600 text-primary-500 focus:ring-primary-500 w-3.5 h-3.5"
+                    class="nar-sr"
                     @change="toggleCompare($event.target.checked)"
                 />
                 {{ t('Compare') }}
             </label>
 
             <template v-if="compareEnabled">
-                <div class="flex items-center gap-2 pl-1">
-                    <label class="flex items-center gap-1 text-xs nar-text-strong cursor-pointer">
-                        <input
-                            type="radio"
-                            value="auto"
-                            :checked="compareMode === 'auto'"
-                            class="text-primary-500 focus:ring-primary-500 w-3 h-3"
-                            @change="setCompareMode('auto')"
-                        />
+                <div class="nar-k-chips" role="group" :aria-label="t('Compare')">
+                    <label class="nar-k-chip" :class="{ 'is-on': compareMode === 'auto' }">
+                        <input type="radio" value="auto" :checked="compareMode === 'auto'" class="nar-sr" @change="setCompareMode('auto')" />
                         {{ t('Previous period') }}
                     </label>
-                    <label class="flex items-center gap-1 text-xs nar-text-strong cursor-pointer">
-                        <input
-                            type="radio"
-                            value="custom"
-                            :checked="compareMode === 'custom'"
-                            class="text-primary-500 focus:ring-primary-500 w-3 h-3"
-                            @change="setCompareMode('custom')"
-                        />
+                    <label class="nar-k-chip" :class="{ 'is-on': compareMode === 'custom' }">
+                        <input type="radio" value="custom" :checked="compareMode === 'custom'" class="nar-sr" @change="setCompareMode('custom')" />
                         {{ t('Custom') }}
                     </label>
-
-                    <template v-if="compareMode === 'custom'">
-                        <input
-                            type="date"
-                            :value="local.compareFrom"
-                            class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-                            @change="onCustomDate('compareFrom', $event.target.value)"
-                        />
-                        <span class="nar-text-muted text-xs">→</span>
-                        <input
-                            type="date"
-                            :value="local.compareTo"
-                            class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-                            @change="onCustomDate('compareTo', $event.target.value)"
-                        />
-                    </template>
-
-                    <template v-else>
-                        <span class="text-xs nar-text-muted italic">
-                            {{ local.compareFrom }} → {{ local.compareTo }}
-                        </span>
-                    </template>
                 </div>
+
+                <template v-if="compareMode === 'custom'">
+                    <input
+                        type="date"
+                        :value="local.compareFrom"
+                        class="nar-k-input"
+                        :aria-label="t('Compare from')"
+                        @change="onCustomDate('compareFrom', $event.target.value)"
+                    />
+                    <span class="nar-text-muted" aria-hidden="true">→</span>
+                    <input
+                        type="date"
+                        :value="local.compareTo"
+                        class="nar-k-input"
+                        :aria-label="t('Compare to')"
+                        @change="onCustomDate('compareTo', $event.target.value)"
+                    />
+                </template>
+
+                <span v-else class="nar-k-mono">{{ local.compareFrom }} → {{ local.compareTo }}</span>
             </template>
         </div>
     </div>
