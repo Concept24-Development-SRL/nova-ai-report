@@ -677,4 +677,7 @@ onBeforeUnmount(() => {
 .isf-hide-md { }
 @media (max-width: 1279px) { .isf-hide-md { display: none; } }
 .isf-node .isf-table th, .isf-node .isf-table td { padding: 8px 6px; }
+.isf-table--wrap th { white-space: normal; }
+.isf-table--wrap th, .isf-table--wrap td { padding: 8px 6px; }
+.isf-table--wrap td:first-child { overflow-wrap: anywhere; }
 </style>

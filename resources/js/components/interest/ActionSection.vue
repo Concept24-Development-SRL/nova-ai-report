@@ -26,16 +26,16 @@
         <div class="isf-grid-2 isf-split">
             <div class="isf-card">
                 <h4 class="isf-h4">Interes fără stoc</h4>
-                <p class="isf-small">Interese cu produse active, ordonate după riscul de a pierde vânzări. Zilele de stoc se arată doar cu cel puțin 5 vânzări în ultimele 30 de zile.</p>
+                <p class="isf-small">Interese cu produse active, ordonate după riscul de a pierde vânzări. Zilele de stoc se arată doar cu cel puțin 5 vânzări în ultimele 30 de zile; „Vizualiz. epuizate” = ponderea vizualizărilor pe produse fără stoc; „Alerte” = cereri „anunță-mă când revine”.</p>
                 <LazySection2 section="work" :params="params" :eager="true" v-slot="{ data }">
                     <template v-if="data">
                         <p v-if="!stockRows(data).length" class="isf-small">Niciun interes afișat nu are produse fără stoc sau stoc pe terminate.</p>
                         <div v-else class="isf-tablewrap">
-                            <table class="isf-table">
-                                <thead><tr><th>Interes</th><th class="is-num">Fără stoc</th><th class="is-num">Zile de stoc</th><th class="is-num">Vizualiz. pe produse epuizate</th><th class="is-num">Alerte „anunță-mă”</th></tr></thead>
+                            <table class="isf-table isf-table--wrap">
+                                <thead><tr><th>Interes</th><th class="is-num">Fără stoc</th><th class="is-num">Zile stoc</th><th class="is-num">Vizualiz. epuizate</th><th class="is-num">Alerte</th></tr></thead>
                                 <tbody>
                                     <tr v-for="r in stockRows(data)" :key="r.id" class="isf-clickrow" @click="$emit('select', r.id)">
-                                        <td>{{ r.label }}<small v-if="r.group"> · {{ r.group }}</small></td>
+                                        <td>{{ r.label }}</td>
                                         <td class="is-num" :class="{ 'is-down-bad': r.zero_stock > 0 }">{{ r.zero_stock }} / {{ r.products }}</td>
                                         <td class="is-num">{{ r.days_of_stock === null ? '–' : (r.days_of_stock > 365 ? 'peste un an' : r.days_of_stock) }}</td>
                                         <td class="is-num">{{ r.views_out_share === null ? '–' : fmtShare(r.views_out_share) }}</td>

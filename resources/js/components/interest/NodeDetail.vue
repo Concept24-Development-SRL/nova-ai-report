@@ -40,7 +40,8 @@
                     <span class="isf-small isf-funnel__r">{{ s.rate === null ? '' : fmtShare(s.rate) + ' din pasul dinainte' }}</span>
                 </div>
             </div>
-                        <p class="isf-small">Cifre pentru ultimele {{ params.days }} zile, aceleași ca în indicatorii de mai sus. Pașii numără evenimente, nu aceleași sesiuni: un vizitator poate adăuga în coș un produs văzut mai devreme, deci procentele sunt orientative.</p>
+            <p class="isf-small">Dorințe, alături de parcurs (nu sunt un pas între coș și comandă): {{ fmtInt(sel.wishlist) }}.</p>
+            <p class="isf-small">Cifre pentru ultimele {{ params.days }} zile, aceleași ca în indicatorii de mai sus. Pașii numără evenimente, nu aceleași sesiuni: un vizitator poate adăuga în coș un produs văzut mai devreme, deci procentele sunt orientative.</p>
         </div>
 
         <div v-if="!compact">
@@ -87,7 +88,7 @@ const props = defineProps({
 })
 defineEmits(['select'])
 
-const stepLabel = { views: 'Vizualizări', carts: 'Adăugări în coș', wishlist: 'Adăugări la dorințe', purchases: 'Comenzi' }
+const stepLabel = { views: 'Vizualizări', carts: 'Adăugări în coș', purchases: 'Comenzi' }
 const products = ref([])
 const loadingDetail = ref(false)
 let req = 0
@@ -105,7 +106,7 @@ watch(() => [props.sel.id, props.params.days, props.params.device, props.params.
 
 /** Pâlnia vine din aceleași cifre ca indicatorii de deasupra (nodul din prezentarea generală), ca să nu difere. */
 const funnel = computed(() => {
-    const steps = [['views', props.sel.views], ['carts', props.sel.carts], ['wishlist', props.sel.wishlist], ['purchases', props.sel.purchases]]
+    const steps = [['views', props.sel.views], ['carts', props.sel.carts], ['purchases', props.sel.purchases]]
     let before = null
     return steps.map(([step, value]) => { const row = { step, value, rate: before !== null && before > 0 ? Math.round(value / before * 10000) / 10000 : null }; before = value; return row })
 })

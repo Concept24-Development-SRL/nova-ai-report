@@ -45,6 +45,9 @@ final class InterestTrends
 
     private const TREND_THRESHOLD = 10.0;
 
+    /** Sub această cotă în perioada anterioară procentul de creștere nu are sens (bază prea mică): interesul se arată „nou”. */
+    public const MIN_BASELINE_SHARE = 0.01;
+
     private const WEEKS = 12;
 
     /**
@@ -67,7 +70,7 @@ final class InterestTrends
         }
 
         $to  = CarbonImmutable::today()->subDay();
-        $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale(), $lite ? 'lite' : 'full']));
+        $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale(), $lite ? 'lite' : 'full', 'v3']));
 
         if (! KpiTables::interestsAvailable()) {
             $core = self::blank($days, $device, $visitor, $to, false);
@@ -214,7 +217,7 @@ final class InterestTrends
         $jump = null;
 
         foreach ($nodes as $node) {
-            if ($node['trend_status'] === 'up' && $node['trend'] !== null && $node['previous_share'] >= 0.01 && ($jump === null || $node['trend'] > $jump['trend'])) {
+            if ($node['trend_status'] === 'up' && $node['trend'] !== null && $node['previous_share'] >= self::MIN_BASELINE_SHARE && ($jump === null || $node['trend'] > $jump['trend'])) {
                 $jump = ['id' => $node['id'], 'label' => $node['label'], 'trend' => $node['trend']];
             }
         }
@@ -447,7 +450,7 @@ final class InterestTrends
             return [null, $hadPrevious ? 'flat' : 'new'];
         }
 
-        if ($prevShare <= 0) {
+        if ($prevShare < self::MIN_BASELINE_SHARE) {
             return [null, 'new'];
         }
 

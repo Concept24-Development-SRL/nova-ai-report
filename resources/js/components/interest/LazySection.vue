@@ -13,6 +13,26 @@
     </section>
 </template>
 
+<script>
+/*
+ * Registru comun: după ce o secțiune s-a încărcat, următoarea (în ordinea paginii) se deschide după o scurtă pauză, chiar dacă nu a ajuns
+ * în ecran. Așa ultimele secțiuni se încarcă și când declanșatorul pe scroll nu apucă (pagina crește pe măsură ce se umple).
+ */
+const registry = new Set()
+let nextTimer = null
+
+function openNext() {
+    nextTimer = null
+    const pending = [...registry].filter(s => !s.opened())
+    pending.sort((a, b) => (a.top() ?? 0) - (b.top() ?? 0))
+    if (pending[0]) pending[0].open()
+}
+
+function scheduleNext() {
+    if (nextTimer === null && registry.size) nextTimer = setTimeout(openNext, 1200)
+}
+</script>
+
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { fetchDetail } from './format.js'
@@ -51,16 +71,46 @@ async function load() {
     ready.value = true
     loading.value = false
     emit('loaded', r)
+    scheduleNext()
 }
 
 watch(() => [props.params.days, props.params.device, props.params.visitor, props.node], () => { if (opened.value) load() })
 watch(opened, v => { if (v) load() }, { immediate: true })
 
+/*
+ * Declanșatorul e dublu: IntersectionObserver (cu `some`, nu doar prima intrare, și cu margine mare) și o verificare pe scroll /
+ * redimensionare / după fiecare încărcare, pentru că pagina crește pe măsură ce secțiunile de deasupra se umplu și un observer
+ * poate rata ultimele secțiuni.
+ */
+function nearViewport() {
+    const el = root.value
+    if (!el) return false
+    const r = el.getBoundingClientRect()
+    return r.top < window.innerHeight + 600 && r.bottom > -600
+}
+function check() { if (!opened.value && nearViewport()) opened.value = true }
+function cleanup() {
+    if (io) { io.disconnect(); io = null }
+    window.removeEventListener('scroll', check, true)
+    window.removeEventListener('resize', check)
+    if (poll) { clearInterval(poll); poll = null }
+}
+let poll = null
+const handle = { opened: () => opened.value, open: () => { opened.value = true }, top: () => root.value?.getBoundingClientRect().top }
+watch(opened, v => { if (v) { cleanup(); registry.delete(handle) } })
+
 onMounted(() => {
     if (opened.value) return
-    if (!('IntersectionObserver' in window)) { opened.value = true; return }
-    io = new IntersectionObserver(en => { if (en[0].isIntersecting) { opened.value = true; io.disconnect() } }, { rootMargin: '200px' })
-    io.observe(root.value)
+    if ('IntersectionObserver' in window) {
+        io = new IntersectionObserver(en => { if (en.some(e => e.isIntersecting)) opened.value = true }, { rootMargin: '600px 0px' })
+        io.observe(root.value)
+    }
+    window.addEventListener('scroll', check, { passive: true, capture: true })
+    window.addEventListener('resize', check)
+    poll = setInterval(check, 1000)
+    registry.add(handle)
+    check()
+    scheduleNext()
 })
-onBeforeUnmount(() => { if (io) io.disconnect() })
+onBeforeUnmount(() => { cleanup(); registry.delete(handle) })
 </script>

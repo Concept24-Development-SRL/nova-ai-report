@@ -3,6 +3,7 @@
 namespace Concept24\NovaAiReport\Support;
 
 use App\Modules\Kpi\Aggregators\InterestAggregator;
+use App\Modules\Kpi\Support\GeoIp;
 use App\Modules\Kpi\Support\InternalTraffic;
 use Carbon\CarbonImmutable;
 use Concept24\NovaAiReport\Http\Support\KpiTables;
@@ -29,6 +30,53 @@ final class InterestDetails
         'carts', 'pricebands', 'region', 'language', 'signals', 'nodefull',
     ];
 
+    /** @var list<string> Județele, cu diacriticele corecte (compararea se face fără diacritice). */
+    private const COUNTIES = ['Alba', 'Arad', 'Argeș', 'Bacău', 'Bihor', 'Bistrița-Năsăud', 'Botoșani', 'Brăila', 'Brașov', 'București', 'Buzău', 'Călărași', 'Caraș-Severin', 'Cluj', 'Constanța', 'Covasna', 'Dâmbovița', 'Dolj', 'Galați', 'Giurgiu', 'Gorj', 'Harghita', 'Hunedoara', 'Ialomița', 'Iași', 'Ilfov', 'Maramureș', 'Mehedinți', 'Mureș', 'Neamț', 'Olt', 'Prahova', 'Sălaj', 'Satu Mare', 'Sibiu', 'Suceava', 'Teleorman', 'Timiș', 'Tulcea', 'Vâlcea', 'Vaslui', 'Vrancea'];
+
+    /** Același județ, oricum e scris (cu sau fără diacritice, „Județul X”, Bucharest): cheie de comparare. */
+    private static function regionKey(string $region): string
+    {
+        if (class_exists(GeoIp::class)) {
+            $region = GeoIp::normalizeRegion($region);
+        }
+
+        return strtr(mb_strtolower(trim($region)), ['ă' => 'a', 'â' => 'a', 'î' => 'i', 'ș' => 's', 'ş' => 's', 'ț' => 't', 'ţ' => 't']);
+    }
+
+    /** Numele județului cu diacritice când e unul cunoscut; altfel numele primit, curățat. */
+    private static function regionName(string $region): string
+    {
+        $key = self::regionKey($region);
+
+        foreach (self::COUNTIES as $county) {
+            if (self::regionKey($county) === $key) {
+                return $county;
+            }
+        }
+
+        return class_exists(GeoIp::class) ? GeoIp::normalizeRegion($region) : trim($region);
+    }
+
+    /**
+     * Rânduri `județ => cantitate`, cu județele unificate (nume cu diacritice, duplicatele însumate), cele mai mari întâi.
+     *
+     * @param  iterable<object>  $rows
+     * @return array<string, int>
+     */
+    private static function mergeRegions(iterable $rows, string $countField): array
+    {
+        $out = [];
+
+        foreach ($rows as $row) {
+            $name       = self::regionName((string) $row->region);
+            $out[$name] = ($out[$name] ?? 0) + (int) $row->{$countField};
+        }
+
+        arsort($out);
+
+        return $out;
+    }
+
     /** Evenimentele de interes cu produs (vizualizări, coș, dorințe). */
     private const PRODUCT_EVENTS = ['view_item', 'select_item', 'search_result_click', 'add_to_wishlist', 'add_to_cart', 'purchase'];
 
@@ -49,7 +97,7 @@ final class InterestDetails
         }
 
         $to  = CarbonImmutable::today()->subDay();
-        $key = 'nova-ai-report:interest-details:'.md5(implode('|', [$section, $days, $device, $visitor, (string) $node, $to->toDateString(), app()->getLocale()]));
+        $key = 'nova-ai-report:interest-details:'.md5(implode('|', [$section, $days, $device, $visitor, (string) $node, $to->toDateString(), app()->getLocale(), 'v3']));
 
         if (($cached = Cache::get($key)) !== null) {
             return $cached;
@@ -219,7 +267,7 @@ final class InterestDetails
             ->selectRaw('COALESCE(SUM(views),0) AS views, COALESCE(SUM(carts),0) AS carts, COALESCE(SUM(wishlist),0) AS wishlist, COALESCE(SUM(purchases),0) AS purchases')
             ->first();
 
-        $steps  = ['views' => (int) $sum->views, 'carts' => (int) $sum->carts, 'wishlist' => (int) $sum->wishlist, 'purchases' => (int) $sum->purchases];
+        $steps  = ['views' => (int) $sum->views, 'carts' => (int) $sum->carts, 'purchases' => (int) $sum->purchases];
         $funnel = [];
         $before = null;
 
@@ -249,7 +297,7 @@ final class InterestDetails
             }
         }
 
-        return ['node' => $node, 'funnel' => $funnel, 'products' => $products];
+        return ['node' => $node, 'funnel' => $funnel, 'wishlist' => (int) $sum->wishlist, 'products' => $products];
     }
 
     /**
@@ -518,8 +566,9 @@ final class InterestDetails
 
                 $out[] = [
                     'id'         => $dimension.':'.$key, 'label' => $labels[$key]['label'], 'dimension' => $dimension, 'group' => $labels[$key]['group'] ?? null,
-                    'interest'   => $maxShare  > 0 ? (int) round($share / $maxShare * 100) : 0,
-                    'trend'      => $prevShare > 0 ? round(($share - $prevShare) / $prevShare * 100, 1) : null,
+                    'interest'   => $maxShare > 0 ? (int) round($share / $maxShare * 100) : 0,
+                    'trend'      => $prevShare >= InterestTrends::MIN_BASELINE_SHARE ? round(($share - $prevShare) / $prevShare * 100, 1) : null,
+                    'is_new'     => $prevShare < InterestTrends::MIN_BASELINE_SHARE,
                     'sessions'   => $sess, 'visitors' => $count !== null ? (int) $count->visitors : null,
                     'views'      => $row['views'], 'carts' => $row['carts'], 'wishlist' => $row['wishlist'], 'purchases' => $orders,
                     'conversion' => $sess > 0 ? round($orders / $sess, 4) : 0.0, 'url' => $labels[$key]['url'],
@@ -1059,10 +1108,15 @@ final class InterestDetails
         $delivery = DB::table('site_orders_shipping as sh')->join('site_orders as o', 'o.id', '=', 'sh.order_id')
             ->whereNull('sh.deleted_at')->whereNull('o.deleted_at')->whereNotNull('sh.region')->where('sh.region', '<>', '')
             ->whereBetween('o.created_at', InterestTrends::range($period['from'], $period['to']))
-            ->groupBy('sh.region')->selectRaw('sh.region AS region, COUNT(DISTINCT o.id) AS orders')->orderByDesc('orders')->limit(12)->get();
-        $ordersAll = (int) $delivery->sum('orders');
+            ->groupBy('sh.region')->selectRaw('sh.region AS region, COUNT(DISTINCT o.id) AS orders')->get();
+        $merged    = self::mergeRegions($delivery, 'orders');
+        $ordersAll = array_sum($merged);
+        $shipping  = [];
 
-        $shipping = $delivery->map(fn ($r): array => ['region' => (string) $r->region, 'orders' => (int) $r->orders, 'share' => $ordersAll > 0 ? round((int) $r->orders / $ordersAll, 4) : 0.0])->all();
+        foreach (array_slice($merged, 0, 12, true) as $name => $orders) {
+            $shipping[] = ['region' => (string) $name, 'orders' => $orders, 'share' => $ordersAll > 0 ? round($orders / $ordersAll, 4) : 0.0];
+        }
+
         $facts    = $hasGeo ? self::facts('category', $period['from'], $period['to'], $device, $visitor) : null;
 
         if ($facts === null) {
@@ -1072,7 +1126,7 @@ final class InterestDetails
         $base  = fn (): Builder => (clone $facts)->leftJoin('kpi_sessions as ks', 'ks.session_id', '=', 'f.session_id')->whereNotNull('f.session_id');
         $all   = (int) $base()->selectRaw('COUNT(DISTINCT f.session_id) AS n')->value('n');
         $known = $base()->whereNotNull('ks.region')->where('ks.region', '<>', '')->groupBy('ks.region')
-            ->selectRaw('ks.region AS region, COUNT(DISTINCT f.session_id) AS sessions')->orderByDesc('sessions')->limit(12)->get();
+            ->selectRaw('ks.region AS region, COUNT(DISTINCT f.session_id) AS sessions')->orderByDesc('sessions')->limit(40)->get();
         $withGeo = (int) $base()->whereNotNull('ks.region')->where('ks.region', '<>', '')->selectRaw('COUNT(DISTINCT f.session_id) AS n')->value('n');
 
         $keys   = array_column(array_filter(InterestTrends::overview($days, $device, $visitor)['nodes'], fn (array $n): bool => $n['dimension'] === 'category'), 'key');
@@ -1081,10 +1135,10 @@ final class InterestDetails
             ->groupBy('ks.region', 'f.dim_key')->selectRaw('ks.region AS region, f.dim_key AS k, COUNT(DISTINCT f.session_id) AS sessions')->get()->groupBy('region');
 
         $regions = $known->map(fn ($r): array => [
-            'region'    => (string) $r->region, 'sessions' => (int) $r->sessions, 'share' => $all > 0 ? round((int) $r->sessions / $all, 4) : 0.0,
+            'region'    => self::regionName((string) $r->region), 'sessions' => (int) $r->sessions, 'share' => $all > 0 ? round((int) $r->sessions / $all, 4) : 0.0,
             'interests' => $per->get($r->region, collect())->sortByDesc(fn ($x): int => (int) $x->sessions)->take(2)
                 ->map(fn ($x): string => $labels[(string) $x->k]['label'] ?? (string) $x->k)->values()->all(),
-        ])->all();
+        ])->take(12)->values()->all();
 
         return [
             'geo'           => true, 'regions' => $regions, 'shipping' => $shipping, 'interested_sessions' => $all,

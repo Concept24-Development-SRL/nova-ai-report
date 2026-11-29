@@ -24,7 +24,7 @@
                         </thead>
                         <tbody>
                             <tr v-for="r in shown" :key="r.id" class="isf-clickrow" @click="$emit('select', r.id)">
-                                <td>{{ r.label }}<small v-if="r.group"> · {{ r.group }}</small></td>
+                                <td>{{ r.label }}</td>
                                 <td>{{ dimLabel(r.dimension) }}</td>
                                 <td class="is-num">{{ r.interest }}</td>
                                 <td class="is-num"><b :class="signClass(r.trend)">{{ fmtSigned(r.trend) }}</b></td>
