@@ -473,7 +473,7 @@ onBeforeUnmount(() => {
 .isf-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .isf-seg { display: flex; padding: 3px; background: var(--isf-panel-2); border: 1px solid var(--isf-line); border-radius: 9px; gap: 2px; }
 .isf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.isf-pill, .isf-chip { min-height: 30px; padding: 0 10px; font-size: 13px; border: 1px solid transparent; background: transparent; color: var(--isf-mut); border-radius: 9px; }
+.isf-pill, .isf-chip { display: inline-flex; align-items: center; justify-content: center; line-height: 1.2; min-height: 30px; padding: 0 10px; font-size: 13px; border: 1px solid transparent; background: transparent; color: var(--isf-mut); border-radius: 9px; }
 .isf-chip { border-color: var(--isf-line-2); background: var(--isf-panel-2); border-radius: 999px; }
 .isf-chip--sm { min-height: 30px; padding: 0 10px; }
 .isf-pill.is-on, .isf-chip.is-on { border-color: var(--isf-accent-line); background: var(--isf-accent-soft); color: var(--isf-strong); }
