@@ -24,10 +24,10 @@
             <p v-if="!p.has_profile && !p.opt_out" class="isf-small">{{ t('This customer has no profile yet. It is built overnight from orders and browsing.') }}</p>
             <div v-else-if="!p.opt_out" class="isf-cp-body">
                 <dl class="isf-cp-dl">
-                    <div><dt>{{ t('Stage') }}</dt><dd>{{ stageLabel }}</dd></div>
+                    <div><dt>{{ t('Stage') }}</dt><dd><span class="isf-help" :title="stageHelp" tabindex="0">{{ stageLabel }}</span></dd></div>
                     <div>
                         <dt>{{ t('Segment') }}</dt>
-                        <dd>{{ segmentLabel }}<small v-if="hasRfm" :title="rfmHint" data-testid="customer-rfm"> · R {{ p.rfm.r }} · F {{ p.rfm.f }} · M {{ p.rfm.m }}</small></dd>
+                        <dd><span class="isf-help" :title="segmentHelp" tabindex="0" data-testid="customer-segment">{{ segmentLabel }}</span><small v-if="hasRfm" :title="rfmHint" data-testid="customer-rfm"> · R {{ p.rfm.r }} · F {{ p.rfm.f }} · M {{ p.rfm.m }}</small></dd>
                     </div>
                     <div><dt>{{ t('Orders') }}</dt><dd>{{ fmtInt(p.orders_count) }} · {{ fmtMoney(p.orders_value) }}</dd></div>
                     <div><dt>{{ t('Price band') }}</dt><dd>{{ bandLabel }}<small v-if="p.price_typical"> · ~{{ fmtMoney(p.price_typical) }}</small></dd></div>
@@ -80,6 +80,7 @@
 </template>
 
 <script setup>
+import { SEGMENTS, SEGMENT_HELP, STAGES, STAGE_HELP, RFM_HELP } from './interest/customerSegments'
 import { ref, computed, onMounted } from 'vue'
 import InterestSphere from './InterestSphere.vue'
 import { t } from '../utils/i18n.js'
@@ -96,13 +97,13 @@ const p = computed(() => profile.value)
 const interestsUrl = novaUrl('/nova-ai-report?tab=interests')
 const base = () => `/nova-vendor/nova-ai-report/customer-profile/${props.resourceId}`
 
-const STAGES = { explore: 'Explores', compare: 'Compares', decide: 'Decides', customer: 'Active customer', inactive: 'Inactive' }
-const SEGMENTS = { champions: 'Champions', loyal: 'Loyal', potential: 'Potential', new: 'New', at_risk: 'At risk', hibernating: 'Hibernating', lost: 'Lost', none: 'No orders' }
 const DEVICES = { mobile: 'Mobile', desktop: 'Desktop', tablet: 'Tablet' }
 const BANDS = { low: 'Low', mid: 'Medium', high: 'High', premium: 'Premium' }
 const pick = (map, key) => (key && map[key] ? t(map[key]) : '–')
 const hasRfm = computed(() => (p.value?.orders_count ?? 0) > 0 && !!p.value?.rfm?.r)
-const rfmHint = computed(() => t('R = recency (how recently they ordered), F = frequency (how often), M = monetary value (how much they spent). Scores 1–5, 5 is best.'))
+const rfmHint = computed(() => t(RFM_HELP))
+const segmentHelp = computed(() => (SEGMENT_HELP[p.value?.segment] ? t(SEGMENT_HELP[p.value.segment]) : ''))
+const stageHelp = computed(() => (STAGE_HELP[p.value?.stage] ? t(STAGE_HELP[p.value.stage]) : ''))
 const stageLabel = computed(() => pick(STAGES, p.value?.stage))
 const segmentLabel = computed(() => pick(SEGMENTS, p.value?.segment))
 const deviceLabel = computed(() => pick(DEVICES, p.value?.device))

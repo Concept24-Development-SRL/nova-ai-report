@@ -1087,3 +1087,6 @@ button.nar-product-link { background: none; border: 0; padding: 0; cursor: point
     .nar-k-pill, .nar-k-chip { padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .nar-k *, .nar-k *::before { animation: none !important; transition: none !important; } }
+
+/* Termeni explicați la trecerea mouse-ului (segmente, etape) */
+.isf-help { cursor: help; text-decoration: underline dotted; text-decoration-color: var(--isf-mut); text-underline-offset: 3px; }

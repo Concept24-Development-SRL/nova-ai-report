@@ -627,5 +627,19 @@
     "Computed:": "Computed:",
     "Inactive": "Inactive",
     "BI Analyst · Customers": "BI Analyst · Customers",
-    "R = recency (how recently they ordered), F = frequency (how often), M = monetary value (how much they spent). Scores 1–5, 5 is best.": "R = recency (how recently they ordered), F = frequency (how often), M = monetary value (how much they spent). Scores 1–5, 5 is best."
+    "R = recency (how recently they ordered), F = frequency (how often), M = monetary value (how much they spent). Scores 1–5, 5 is best.": "R = recency (how recently they ordered), F = frequency (how often), M = monetary value (how much they spent). Scores 1–5, 5 is best.",
+    "Bought recently and often (R ≥ 4, F ≥ 4): the best customers. Reward them, give early access, ask for reviews.": "Bought recently and often (R ≥ 4, F ≥ 4): the best customers. Reward them, give early access, ask for reviews.",
+    "Buy steadily (R ≥ 3, F ≥ 3). Good for loyalty programmes and complementary products.": "Buy steadily (R ≥ 3, F ≥ 3). Good for loyalty programmes and complementary products.",
+    "Bought recently, but still rarely. Can become loyal: push the second and third order.": "Bought recently, but still rarely. Can become loyal: push the second and third order.",
+    "A single order, in the last 60 days. The series that leads to the second order.": "A single order, in the last 60 days. The series that leads to the second order.",
+    "Used to buy often, but no order for more than 4 months (R ≤ 2, F ≥ 3). First in line for win-back.": "Used to buy often, but no order for more than 4 months (R ≤ 2, F ≥ 3). First in line for win-back.",
+    "Few orders, the last one more than 4 months ago (R ≤ 2). Win back only with a strong offer.": "Few orders, the last one more than 4 months ago (R ≤ 2). Win back only with a strong offer.",
+    "Last order more than a year ago. Win-back campaigns, or leave them out of paid campaigns.": "Last order more than a year ago. Win-back campaigns, or leave them out of paid campaigns.",
+    "Account without any valid order (cancelled orders do not count).": "Account without any valid order (cancelled orders do not count).",
+    "Browsed the shop in the last 90 days, without comparing products or adding to the wishlist.": "Browsed the shop in the last 90 days, without comparing products or adding to the wishlist.",
+    "Looked at several products from the same category or added to the wishlist in the last 90 days.": "Looked at several products from the same category or added to the wishlist in the last 90 days.",
+    "Added to cart or started an order in the last 14 days and has not ordered since.": "Added to cart or started an order in the last 14 days and has not ordered since.",
+    "Ordered in the last 90 days.": "Ordered in the last 90 days.",
+    "No order and no browsing in the last 90 days.": "No order and no browsing in the last 90 days.",
+    "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth).": "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth)."
 }
