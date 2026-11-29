@@ -21,7 +21,15 @@
             <p v-if="p.statistics_refused" class="isf-small isf-cp-note" data-testid="customer-stats-refused">{{ t('The customer refused the statistics cookies: there is no profile from browsing, only the part from orders.') }}</p>
             <p v-if="p.opt_out" class="isf-small isf-cp-note" data-testid="customer-opt-out-note">{{ t('The customer objected to profiling: there are no interests and no saved profile.') }}</p>
 
-            <p v-if="!p.has_profile && !p.opt_out" class="isf-small">{{ t('This customer has no profile yet. It is built overnight from orders and browsing.') }}</p>
+            <div v-if="!p.has_profile && !p.opt_out" class="isf-cp-build" data-testid="customer-build">
+                <p v-if="p.build_state === 'staff'" class="isf-small" data-testid="customer-build-staff">{{ t('Staff account: excluded from profiling, so test browsing and orders do not enter the analyses.') }}</p>
+                <template v-else>
+                    <p class="isf-small">{{ t('This customer has no profile yet. It is built overnight from orders and browsing.') }}</p>
+                    <p v-if="p.build_state === 'statistics_refused'" class="isf-small">{{ t('Only the part from orders will be built.') }}</p>
+                    <button type="button" class="isf-btn" :disabled="busy" data-testid="customer-build-button" @click="build">{{ busy ? t('Generating…') : t('Generate the profile now') }}</button>
+                    <p v-if="buildEmpty" class="isf-small" role="status" data-testid="customer-build-empty">{{ t('There are no orders or browsing for this customer.') }}</p>
+                </template>
+            </div>
             <div v-else-if="!p.opt_out" class="isf-cp-body">
                 <dl class="isf-cp-dl">
                     <div><dt>{{ t('Stage') }}</dt><dd><span class="isf-help" :title="stageHelp" tabindex="0">{{ stageLabel }}</span></dd></div>
@@ -73,8 +81,8 @@
                         <button type="button" class="isf-btn isf-btn--ghost" :disabled="busy" @click="confirming = false">{{ t('Cancel') }}</button>
                     </div>
                 </div>
-                <p v-if="saveError" class="isf-small isf-cp-err" role="alert">{{ saveError }}</p>
             </div>
+            <p v-if="saveError" class="isf-small isf-cp-err" role="alert">{{ saveError }}</p>
         </template>
     </div>
 </template>
@@ -93,6 +101,7 @@ const state = ref('loading')
 const busy = ref(false)
 const confirming = ref(false)
 const saveError = ref('')
+const buildEmpty = ref(false)
 const p = computed(() => profile.value)
 const interestsUrl = novaUrl('/nova-ai-report?tab=interests')
 const base = () => `/nova-vendor/nova-ai-report/customer-profile/${props.resourceId}`
@@ -156,6 +165,21 @@ async function saveOptOut(value) {
     }
 }
 
+async function build() {
+    busy.value = true
+    saveError.value = ''
+    buildEmpty.value = false
+    try {
+        const r = await Nova.request().post(`${base()}/build`)
+        setProfile(r.data.profile)
+        buildEmpty.value = r.data.result === 'empty'
+    } catch (e) {
+        saveError.value = t('The profile could not be generated. Try again.')
+    } finally {
+        busy.value = false
+    }
+}
+
 onMounted(load)
 </script>
 
@@ -167,6 +191,7 @@ onMounted(load)
 .isf-cp-consent.is-yes { border-color: var(--isf-accent-line); background: var(--isf-accent-soft); }
 .isf-cp-consent.is-no { border-color: var(--isf-insight-line); background: var(--isf-insight-1); }
 .isf-cp-note { margin: 0; }
+.isf-cp-build { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .isf-cp-tags { margin: 4px 0 12px; }
 .isf-cp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .isf-cp-sphere { min-width: 0; }

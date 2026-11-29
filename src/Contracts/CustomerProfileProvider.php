@@ -25,6 +25,15 @@ interface CustomerProfileProvider
     public function setOptOut(int $userId, bool $optOut): void;
 
     /**
+     * Construiește la cerere profilul unui singur client. Rezultatul: `built`, `empty` (nici comenzi, nici navigare),
+     * `staff` (cont de personal) sau `opt_out` (opoziție). Cheia `build_state` din `profile()` spune ce e posibil
+     * (`ok`, `statistics_refused`, `opt_out`, `staff`).
+     *
+     * @return array{result: string}
+     */
+    public function build(int $userId): array;
+
+    /**
      * Agregatul pe clienții cu profil, fără persoane: `total`, `segments` [{segment, customers, orders_value, with_consent}],
      * `stages` [{stage, customers}], `top_interests_by_segment` {segment: [{dimension, dim_key, label, customers}]},
      * `risk` {at_risk, lost: {customers, value}}, `min_cell`, `suppressed_cells`, iar cu filtrul `interest`

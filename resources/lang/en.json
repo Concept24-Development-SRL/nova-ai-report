@@ -641,5 +641,11 @@
     "Added to cart or started an order in the last 14 days and has not ordered since.": "Added to cart or started an order in the last 14 days and has not ordered since.",
     "Ordered in the last 90 days.": "Ordered in the last 90 days.",
     "No order and no browsing in the last 90 days.": "No order and no browsing in the last 90 days.",
-    "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth).": "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth)."
+    "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth).": "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth).",
+    "Staff account: excluded from profiling, so test browsing and orders do not enter the analyses.": "Staff account: excluded from profiling, so test browsing and orders do not enter the analyses.",
+    "Only the part from orders will be built.": "Only the part from orders will be built.",
+    "Generate the profile now": "Generate the profile now",
+    "Generating…": "Generating…",
+    "There are no orders or browsing for this customer.": "There are no orders or browsing for this customer.",
+    "The profile could not be generated. Try again.": "The profile could not be generated. Try again."
 }

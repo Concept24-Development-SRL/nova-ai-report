@@ -82,6 +82,7 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
 /* Profilul clientului: cardul de pe fișa clientului (se reverifică dreptul pe client) și agregatul din fila Interese. */
 Route::get('/customer-profile/{id}', [CustomerProfileController::class, 'show'])->whereNumber('id');
 Route::post('/customer-profile/{id}/opt-out', [CustomerProfileController::class, 'optOut'])->whereNumber('id');
+Route::post('/customer-profile/{id}/build', [CustomerProfileController::class, 'build'])->whereNumber('id')->middleware('throttle:6,1');
 Route::get('/customer-profiles/aggregate', [CustomerProfileController::class, 'aggregate']);
 
 /* Retenția: partea clienți (din comenzi) funcționează și cu modulul Kpi oprit; partea vizitatori verifică singură kpi_sessions. */

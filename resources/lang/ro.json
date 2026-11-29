@@ -641,5 +641,11 @@
     "Added to cart or started an order in the last 14 days and has not ordered since.": "A pus în coș sau a început o comandă în ultimele 14 zile și n-a comandat de atunci.",
     "Ordered in the last 90 days.": "A comandat în ultimele 90 de zile.",
     "No order and no browsing in the last 90 days.": "Nicio comandă și nicio vizită în ultimele 90 de zile.",
-    "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth).": "R = cât de recent (după zilele de la ultima comandă: 5 = cel mult 30 de zile, 1 = peste 240), F = cât de des, M = cât de mult, față de ceilalți clienți ai magazinului (5 = cincimea cea mai bună)."
+    "R = how recently (by days since the last order: 5 = at most 30 days, 1 = more than 240), F = how often, M = how much, compared with the other customers of the shop (5 = the best fifth).": "R = cât de recent (după zilele de la ultima comandă: 5 = cel mult 30 de zile, 1 = peste 240), F = cât de des, M = cât de mult, față de ceilalți clienți ai magazinului (5 = cincimea cea mai bună).",
+    "Staff account: excluded from profiling, so test browsing and orders do not enter the analyses.": "Cont de personal: exclus din profilare, ca navigarea și comenzile de test să nu intre în analize.",
+    "Only the part from orders will be built.": "Se va construi doar partea din comenzi.",
+    "Generate the profile now": "Generează profilul acum",
+    "Generating…": "Se generează…",
+    "There are no orders or browsing for this customer.": "Nu există comenzi sau navigare pentru acest client.",
+    "The profile could not be generated. Try again.": "Profilul nu a putut fi generat. Încearcă din nou."
 }
