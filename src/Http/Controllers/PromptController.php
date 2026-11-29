@@ -26,7 +26,7 @@ class PromptController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate($this->rules('required'));
+        $data = $this->validated($request, 'required');
 
         $prompt          = new Prompt(collect($data)->except('personal')->all());
         $prompt->user_id = ! empty($data['personal']) ? $request->user()->getAuthIdentifier() : null;
@@ -38,7 +38,7 @@ class PromptController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $prompt = $this->find($request, $id);
-        $data   = $request->validate($this->rules('sometimes'));
+        $data   = $this->validated($request, 'sometimes');
 
         $prompt->fill(collect($data)->except('personal')->all());
 
@@ -63,6 +63,23 @@ class PromptController extends Controller
         return Prompt::query()->visibleTo($request->user()?->getAuthIdentifier())->findOrFail($id);
     }
 
+    /**
+     * Validează cererea; adresele destinatarilor se curăță înainte (fără spații, litere mici, fără dubluri), iar lista goală
+     * se salvează ca `null`.
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, string $presence): array
+    {
+        if ($request->has('alert_recipients') && is_array($request->input('alert_recipients'))) {
+            $list = collect($request->input('alert_recipients'))->map(fn ($email) => is_string($email) ? mb_strtolower(trim($email)) : $email)->filter(fn ($email) => $email !== '' && $email !== null)->unique()->values()->all();
+
+            $request->merge(['alert_recipients' => $list === [] ? null : $list]);
+        }
+
+        return $request->validate($this->rules($presence));
+    }
+
     /** @return array<string, array<int, string>> */
     private function rules(string $presence): array
     {
@@ -79,6 +96,10 @@ class PromptController extends Controller
                 'in:'.implode(',', Prompt::ALERT_INTERVALS), 'required_if_accepted:alert_enabled'],
             'alert_from'           => ['sometimes', 'nullable', 'integer', 'between:0,1410', 'multiple_of:30'], // minutul din zi
             'alert_to'             => ['sometimes', 'nullable', 'integer', 'between:30,1440', 'multiple_of:30'], // „până la” ≤ „de la” = toată ziua (Prompt::nextAlertRun)
+            // emailul rezultatului: cel mult 10 adrese; obligatorii când trimiterea e bifată
+            'alert_email'        => ['sometimes', 'boolean'],
+            'alert_recipients'   => ['nullable', 'array', 'max:10', 'required_if_accepted:alert_email'],
+            'alert_recipients.*' => ['string', 'email:rfc', 'max:190'],
         ];
     }
 }

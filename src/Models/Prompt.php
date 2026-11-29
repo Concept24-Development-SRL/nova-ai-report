@@ -22,7 +22,7 @@ class Prompt extends Model
 
     protected $table = 'nova_ai_report_prompts';
 
-    protected $fillable = ['title', 'content', 'category', 'sort_order', 'alert_enabled', 'alert_mode', 'alert_interval_minutes', 'alert_from', 'alert_to'];
+    protected $fillable = ['title', 'content', 'category', 'sort_order', 'alert_enabled', 'alert_mode', 'alert_interval_minutes', 'alert_from', 'alert_to', 'alert_email', 'alert_recipients'];
 
     // fără `alert_enabled` aici: seederele mai vechi decât coloana (migrări de date) inserează prin model; baza are default false
     protected $attributes = ['sort_order' => 0];
@@ -38,6 +38,8 @@ class Prompt extends Model
             'alert_interval_minutes' => 'integer',
             'alert_from'             => 'integer',
             'alert_to'               => 'integer',
+            'alert_email'            => 'boolean',
+            'alert_recipients'       => 'array',
             'alert_next_run_at'      => 'datetime',
             'alert_last_run_at'      => 'datetime',
         ];

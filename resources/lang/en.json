@@ -545,5 +545,11 @@
     "delivered": "delivered",
     "Chat BI": "Chat BI",
     "Every :n minutes": "Every :n minutes",
-    "Monthly (on the 1st)": "Monthly (on the 1st)"
+    "Monthly (on the 1st)": "Monthly (on the 1st)",
+    "Send by email": "Send by email",
+    "on every run": "on every run",
+    "when the alert opens": "when the alert opens",
+    "Recipients": "Recipients",
+    "One email address per line, or separated by commas (max 10)": "One email address per line, or separated by commas (max 10)",
+    "The email contains the alert data, including customer data.": "The email contains the alert data, including customer data."
 }

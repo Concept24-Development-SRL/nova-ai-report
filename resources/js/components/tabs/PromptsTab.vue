@@ -125,6 +125,16 @@
                                         </select>
                                     </template>
                                 </div>
+                                <label class="narp-check">
+                                    <input v-model="form.alert_email" type="checkbox" />
+                                    <span><b>{{ __('Send by email') }}</b> — <template v-if="form.alert_mode === 'report'">{{ __('on every run') }}</template><template v-else>{{ __('when the alert opens') }}</template></span>
+                                </label>
+                                <div v-if="form.alert_email" class="narp-field">
+                                    <label class="narp-label" for="narp-recipients">{{ __('Recipients') }}</label>
+                                    <textarea id="narp-recipients" v-model="form.recipients_text" class="narp-textarea" rows="3" :placeholder="__('One email address per line, or separated by commas (max 10)')" />
+                                    <p class="narp-hint">{{ __('The email contains the alert data, including customer data.') }}</p>
+                                    <p v-for="(msg, i) in saveErrors" :key="i" class="narp-hint" style="color:#b91c1c">{{ msg }}</p>
+                                </div>
                                 <p class="narp-hint">{{ __('Estimated cost') }}: ~{{ estimate.runs }} {{ __('runs / month') }} × {{ money(avgRunCost) }} ≈ <b>{{ money(estimate.cost) }} / {{ __('month') }}</b>. <template v-if="form.alert_mode === 'alert'">{{ __('Write the prompt as a condition, e.g. “Alert me if yesterday’s sales are more than 30% below the 4-week average.”') }}</template></p>
                             </template>
                         </div>
@@ -199,12 +209,13 @@ const csrf = document.querySelector('meta[name="csrf-token"]')?.content
 const prompts    = ref([])
 const loading    = ref(false)
 const saving     = ref(false)
+const saveErrors = ref([])
 const search     = ref('')
 const selectedId = ref(null)
 const editMode   = ref(false)
 const editingId  = ref(null)
 const filter     = ref('')
-const blankAlert = { alert_enabled: false, alert_mode: 'alert', alert_interval_minutes: 1440, alert_from: 480, alert_to: 1440 }
+const blankAlert = { alert_enabled: false, alert_mode: 'alert', alert_interval_minutes: 1440, alert_from: 480, alert_to: 1440, alert_email: false, recipients_text: '' }
 const form       = ref({ title: '', content: '', category: '', personal: false, ...blankAlert })
 const avgRunCost   = ref(0.12)
 const alertOptions = ref([5, 30, 60, 120, 180, 360, 720, 1440, 10080, 43200])
@@ -314,6 +325,7 @@ function editPrompt(p) {
         title: p.title, content: p.content, category: p.category || '', personal: !!p.personal,
         alert_enabled: !!p.alert_enabled, alert_mode: p.alert_mode || 'alert', alert_interval_minutes: p.alert_interval_minutes || 1440,
         alert_from: p.alert_from ?? ((p.alert_interval_minutes || 1440) >= 1440 ? 480 : 0), alert_to: p.alert_to ?? 1440,
+        alert_email: !!p.alert_email, recipients_text: (p.alert_recipients || []).join('\n'),
     }
     editMode.value  = true
 }
@@ -326,15 +338,22 @@ function cancelEdit() {
 async function savePrompt() {
     if (saving.value) return
     saving.value = true
+    saveErrors.value = []
     try {
+        const { recipients_text, ...payload } = form.value
+        const recipients = payload.alert_email ? recipients_text.split(/[\s,;]+/).filter(Boolean) : []
         const url    = editingId.value ? `${API}/${editingId.value}` : API
         const method = editingId.value ? 'PATCH' : 'POST'
         const r = await fetch(url, {
             method,
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-            body: JSON.stringify({ ...form.value, category: form.value.category.trim() || null }),
+            body: JSON.stringify({ ...payload, category: form.value.category.trim() || null, alert_recipients: recipients }),
         })
         const j = await r.json()
+        if (r.status === 422) {
+            saveErrors.value = Object.values(j.errors || {}).flat()
+            return
+        }
         editMode.value  = false
         editingId.value = null
         if (j.prompt?.id) selectedId.value = j.prompt.id
