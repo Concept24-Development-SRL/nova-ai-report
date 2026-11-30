@@ -66,22 +66,25 @@ final class InterestTrends
         $device  = in_array($device, self::DEVICES, true) ? $device : 'all';
         $visitor = in_array($visitor, self::VISITORS, true) ? $visitor : 'all';
 
+        // Cardul de pe tablou (`lite`) afișează aceleași cifre ca fila „Interese” pe segmentul „Toate”: aceeași socoteală și
+        // aceeași cheie de cache. O variantă ușoară (sesiuni din rollup-ul zilnic) dădea altă conversie medie a magazinului,
+        // deci alt prag pentru „interes mare, conversie mică”.
         if ($lite) {
-            [$device, $visitor] = ['all', 'all'];
+            [$device, $visitor, $lite] = ['all', 'all', false];
         }
 
         $to  = CarbonImmutable::today()->subDay();
-        $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale(), $lite ? 'lite' : 'full', 'v3']));
+        $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale(), 'v4']));
 
         if (! KpiTables::interestsAvailable()) {
             $core = self::blank($days, $device, $visitor, $to, false);
         } elseif (($core = Cache::get($key)) === null) {
-            $core = InterestDetails::locked($key, function () use ($key, $days, $device, $visitor, $to, $lite): array {
+            $core = InterestDetails::locked($key, function () use ($key, $days, $device, $visitor, $to): array {
                 if (($cached = Cache::get($key)) !== null) {
                     return $cached;
                 }
 
-                $core = self::compute($days, $device, $visitor, $to, $lite);
+                $core = self::compute($days, $device, $visitor, $to);
                 $ttl  = ($core['partial'] ?? false) ? now()->addSeconds(60) : now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15));
                 Cache::put($key, $core, $ttl);
 
@@ -105,15 +108,15 @@ final class InterestTrends
     /**
      * @return array<string, mixed>
      */
-    private static function compute(int $days, string $device, string $visitor, CarbonImmutable $to, bool $lite = false): array
+    private static function compute(int $days, string $device, string $visitor, CarbonImmutable $to): array
     {
         $from     = $to->subDays($days - 1);
         $prevTo   = $from->subDay();
         $prevFrom = $prevTo->subDays($days - 1);
         $min      = self::minSessions();
 
-        $current  = $lite ? self::liteTotals($from, $to) : self::periodTotals($from, $to, $device, $visitor);
-        $previous = $lite ? self::liteTotals($prevFrom, $prevTo) : self::periodTotals($prevFrom, $prevTo, $device, $visitor);
+        $current  = self::periodTotals($from, $to, $device, $visitor);
+        $previous = self::periodTotals($prevFrom, $prevTo, $device, $visitor);
         $enough   = $current['sessions']             >= $min;
         $trendOk  = $enough && $previous['sessions'] >= $min;
 
@@ -134,9 +137,7 @@ final class InterestTrends
             }
         }
 
-        if (! $lite) {
-            self::addVisitors($nodes, $from, $to, $device, $visitor);
-        }
+        self::addVisitors($nodes, $from, $to, $device, $visitor);
 
         self::addWeekly($nodes, $to, $device, $visitor);
         self::addWeekly($faded, $to, $device, $visitor);
@@ -153,7 +154,7 @@ final class InterestTrends
 
         $payload['enough_data']  = $enough;
         $payload['trend_ok']     = $trendOk;
-        $payload['lite']         = $lite;
+        $payload['lite']         = false;
         $payload['min_sessions'] = $min;
         $payload['seasonal']     = $seasonal;
         $payload['totals']       = [
@@ -177,8 +178,8 @@ final class InterestTrends
             'previous_from' => $prevFrom->toDateString(), 'previous_to' => $prevTo->toDateString(),
         ];
         $payload['nodes']      = $nodes;
-        $links                 = $lite || $nodes === [] ? [] : self::links($nodes, $to, $device, $visitor);
-        $payload['partial']    = $links          === null;
+        $links                 = $nodes === [] ? [] : self::links($nodes, $to, $device, $visitor);
+        $payload['partial']    = $links === null;
         $payload['links']      = $links ?? [];
         $payload['rising']     = self::movers($nodes, 'up');
         $payload['falling']    = self::fallingWithFaded($nodes, $faded);
@@ -286,20 +287,6 @@ final class InterestTrends
     public static function minSessions(): int
     {
         return max(1, (int) (config('nova-ai-report.interests.min_sessions') ?? config('kpi.interest.min_sessions', 20)));
-    }
-
-    /**
-     * Varianta ușoară pentru cardul de pe tablou: sesiunile și comenzile din rollup-urile zilnice (fără interogări pe evenimente
-     * brute); vizitatorii distincți nu se pot afla din rollup și rămân nuli.
-     *
-     * @return array{sessions: int, visitors: int|null, purchases: int}
-     */
-    private static function liteTotals(CarbonImmutable $from, CarbonImmutable $to): array
-    {
-        $row = DB::table('kpi_daily_sales')->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->selectRaw('COALESCE(SUM(sessions_count), 0) AS sessions, COALESCE(SUM(orders_count), 0) AS purchases')->first();
-
-        return ['sessions' => (int) $row->sessions, 'visitors' => null, 'purchases' => (int) $row->purchases];
     }
 
     /**
