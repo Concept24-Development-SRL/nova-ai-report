@@ -61,6 +61,7 @@ const EVENT_LABELS = {
 
     // Recommendations
     rec_exposure:        'Recommendation Block Shown',
+    rec_served:          'Personal Recommendations Served',
 
     // Account
     sign_up:             'Sign Up',
