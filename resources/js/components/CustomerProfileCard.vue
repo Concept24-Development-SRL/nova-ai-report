@@ -22,7 +22,11 @@
             <p v-if="p.opt_out" class="isf-small isf-cp-note" data-testid="customer-opt-out-note">{{ t('The customer objected to profiling: there are no interests and no saved profile.') }}</p>
 
             <div v-if="!p.has_profile && !p.opt_out" class="isf-cp-build" data-testid="customer-build">
-                <p v-if="p.build_state === 'staff'" class="isf-small" data-testid="customer-build-staff">{{ t('Staff account: excluded from profiling, so test browsing and orders do not enter the analyses.') }}</p>
+                <template v-if="p.build_state === 'staff'">
+                    <p class="isf-small" data-testid="customer-build-staff">{{ t('Staff account: excluded from profiling, so test browsing and orders do not enter the analyses.') }}</p>
+                    <button type="button" class="isf-btn isf-btn--ghost" :disabled="busy" data-testid="customer-preview-button" @click="preview">{{ busy ? t('Generating…') : t('Generate a preview (staff account)') }}</button>
+                    <p v-if="previewEmpty" class="isf-small" role="status" data-testid="customer-preview-empty">{{ t('There are no orders or browsing for this account, so the preview is empty.') }}</p>
+                </template>
                 <template v-else>
                     <p class="isf-small">{{ t('This customer has no profile yet. It is built overnight from orders and browsing.') }}</p>
                     <p v-if="p.build_state === 'statistics_refused'" class="isf-small">{{ t('Only the part from orders will be built.') }}</p>
@@ -31,11 +35,15 @@
                 </template>
             </div>
             <div v-else-if="!p.opt_out" class="isf-cp-body">
+                <div v-if="previewing" class="isf-cp-preview" role="status" data-testid="customer-preview-banner">
+                    <span>{{ t('Preview — the staff account does not enter profiles, segments and tags; it is not saved.') }}</span>
+                    <button type="button" class="isf-btn isf-btn--ghost" data-testid="customer-preview-close" @click="closePreview">{{ t('Close the preview') }}</button>
+                </div>
                 <dl class="isf-cp-dl">
-                    <div><dt>{{ t('Stage') }}</dt><dd><span class="isf-help" :title="stageHelp" tabindex="0">{{ stageLabel }}</span></dd></div>
+                    <div><dt>{{ t('Stage') }}</dt><dd><HelpTip :text="stageHelp">{{ stageLabel }}</HelpTip></dd></div>
                     <div>
                         <dt>{{ t('Segment') }}</dt>
-                        <dd><span class="isf-help" :title="segmentHelp" tabindex="0" data-testid="customer-segment">{{ segmentLabel }}</span><small v-if="hasRfm" :title="rfmHint" data-testid="customer-rfm"> · R {{ p.rfm.r }} · F {{ p.rfm.f }} · M {{ p.rfm.m }}</small></dd>
+                        <dd><HelpTip :text="segmentHelp" data-testid="customer-segment">{{ segmentLabel }}</HelpTip><HelpTip v-if="hasRfm" tag="small" :text="rfmHint" data-testid="customer-rfm"> · R {{ p.rfm.r }} · F {{ p.rfm.f }} · M {{ p.rfm.m }}</HelpTip></dd>
                     </div>
                     <div><dt>{{ t('Orders') }}</dt><dd>{{ fmtInt(p.orders_count) }} · {{ fmtMoney(p.orders_value) }}</dd></div>
                     <div><dt>{{ t('Price band') }}</dt><dd>{{ bandLabel }}<small v-if="p.price_typical"> · ~{{ fmtMoney(p.price_typical) }}</small></dd></div>
@@ -65,12 +73,15 @@
                                 <b class="isf-mono">{{ i.interest }}</b>
                             </li>
                         </ul>
-                        <p class="isf-small">{{ t('Computed:') }} {{ date(p.computed_at) }}</p>
+                        <p class="isf-small">{{ previewing ? t('Computed now (not saved):') : t('Computed:') }} {{ date(p.computed_at) }}</p>
+                        <div v-if="!previewing && p.build_state !== 'staff'" class="isf-cp-refresh">
+                            <button type="button" class="isf-btn isf-btn--ghost" :disabled="busy" data-testid="customer-recalculate-button" @click="build">{{ busy ? t('Recalculating…') : t('Recalculate now') }}</button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="isf-cp-optout">
+            <div v-if="!previewing" class="isf-cp-optout">
                 <button type="button" class="isf-cp-switch" role="switch" :aria-checked="String(p.opt_out)" :disabled="busy" data-testid="customer-opt-out-toggle" @click="onToggle">
                     <i aria-hidden="true" /><span>{{ t('The customer objected to profiling') }}</span>
                 </button>
@@ -91,6 +102,7 @@
 import { SEGMENTS, SEGMENT_HELP, STAGES, STAGE_HELP, RFM_HELP } from './interest/customerSegments'
 import { ref, computed, onMounted } from 'vue'
 import InterestSphere from './InterestSphere.vue'
+import HelpTip from './interest/HelpTip.vue'
 import { t } from '../utils/i18n.js'
 import { fmtInt, fmtMoney, novaUrl } from './interest/format.js'
 
@@ -102,7 +114,10 @@ const busy = ref(false)
 const confirming = ref(false)
 const saveError = ref('')
 const buildEmpty = ref(false)
-const p = computed(() => profile.value)
+const previewData = ref(null)
+const previewEmpty = ref(false)
+const previewing = computed(() => previewData.value !== null)
+const p = computed(() => previewData.value ?? profile.value)
 const interestsUrl = novaUrl('/nova-ai-report?tab=interests')
 const base = () => `/nova-vendor/nova-ai-report/customer-profile/${props.resourceId}`
 
@@ -180,6 +195,25 @@ async function build() {
     }
 }
 
+async function preview() {
+    busy.value = true
+    saveError.value = ''
+    previewEmpty.value = false
+    try {
+        const r = await Nova.request().post(`${base()}/preview`)
+        if (r.data.profile?.has_profile) previewData.value = r.data.profile
+        else previewEmpty.value = true
+    } catch (e) {
+        saveError.value = t('The preview could not be generated. Try again.')
+    } finally {
+        busy.value = false
+    }
+}
+
+function closePreview() {
+    previewData.value = null
+}
+
 onMounted(load)
 </script>
 
@@ -192,6 +226,8 @@ onMounted(load)
 .isf-cp-consent.is-no { border-color: var(--isf-insight-line); background: var(--isf-insight-1); }
 .isf-cp-note { margin: 0; }
 .isf-cp-build { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.isf-cp-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--isf-insight-line); background: var(--isf-insight-1); color: var(--isf-text); font-weight: 600; }
+.isf-cp-refresh { margin-top: 4px; }
 .isf-cp-tags { margin: 4px 0 12px; }
 .isf-cp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .isf-cp-sphere { min-width: 0; }

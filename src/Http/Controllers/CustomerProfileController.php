@@ -64,6 +64,18 @@ class CustomerProfileController extends Controller
         return response()->json(['available' => true, 'result' => $result['result'] ?? 'empty', 'profile' => $provider->profile((int) $target->getKey())]);
     }
 
+    public function preview(Request $request, int $id): JsonResponse
+    {
+        $target = $this->authorizedTarget($request, $id);
+
+        abort_unless($request->user()->can('update', $target), 403);
+        abort_unless(app()->bound(CustomerProfileProvider::class), 404);
+
+        $result = app(CustomerProfileProvider::class)->preview((int) $target->getKey());
+
+        return response()->json(['available' => true, 'preview' => true, 'result' => $result['result'], 'profile' => $result['profile']]);
+    }
+
     public function aggregate(Request $request): JsonResponse
     {
         abort_unless(! class_exists(AiReportAccess::class) || AiReportAccess::allowed($request->user()), 403);

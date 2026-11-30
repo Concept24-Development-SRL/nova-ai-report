@@ -22,7 +22,7 @@
                                     <thead><tr><th>{{ t('Segment') }}</th><th class="is-num">{{ t('Customers') }}</th><th class="is-num">{{ t('Orders value') }}</th><th class="is-num">{{ t('With personal-use consent') }}</th></tr></thead>
                                     <tbody>
                                         <tr v-for="s in data.segments" :key="s.segment">
-                                            <td><span class="isf-help" :title="segmentHelp(s.segment)" tabindex="0">{{ segmentName(s.segment) }}</span></td>
+                                            <td><HelpTip :text="segmentHelp(s.segment)">{{ segmentName(s.segment) }}</HelpTip></td>
                                             <td class="is-num">{{ fmtInt(s.customers) }}</td>
                                             <td class="is-num">{{ cellMoney(s.orders_value) }}</td>
                                             <td class="is-num">{{ cellInt(s.with_consent) }}</td>
@@ -33,7 +33,7 @@
                             <div class="isf-card">
                                 <h4 class="isf-h4">{{ t('Stage') }}</h4>
                                 <div v-for="s in data.stages" :key="s.stage" class="isf-bar">
-                                    <span class="isf-bar__l"><span class="isf-help" :title="stageHelp(s.stage)" tabindex="0">{{ stageName(s.stage) }}</span></span>
+                                    <span class="isf-bar__l"><HelpTip :text="stageHelp(s.stage)">{{ stageName(s.stage) }}</HelpTip></span>
                                     <span class="isf-bar__t"><i :style="{ width: Math.max(2, s.customers / maxStage(data) * 100) + '%' }" /></span>
                                     <b>{{ fmtInt(s.customers) }}</b>
                                 </div>
@@ -59,7 +59,7 @@
                         <h4 class="isf-h4">{{ t('Main interests per segment') }}</h4>
                         <p class="isf-small">{{ t('Pick an interest to see how many customers have it and how many allow personal use.') }}</p>
                         <div v-for="(items, seg) in data.top_interests_by_segment" :key="seg" class="isf-cs-seg">
-                            <span class="isf-cs-seg__n isf-help" :title="segmentHelp(seg)" tabindex="0">{{ segmentName(seg) }}</span>
+                            <span class="isf-cs-seg__n"><HelpTip :text="segmentHelp(seg)">{{ segmentName(seg) }}</HelpTip></span>
                             <span class="isf-cs-seg__c">
                                 <button v-for="i in items" :key="i.dimension + i.dim_key" type="button" class="isf-chip isf-chip--sm" :class="{ 'is-on': interestKey === i.dimension + ':' + i.dim_key }" :aria-pressed="String(interestKey === i.dimension + ':' + i.dim_key)" @click="pickInterest(i)">{{ i.label }} · {{ fmtInt(i.customers) }}</button>
                             </span>
@@ -84,6 +84,7 @@
 import { SEGMENTS, SEGMENT_HELP, STAGES, STAGE_HELP } from './customerSegments'
 import { ref, computed } from 'vue'
 import LazySection from './LazySection.vue'
+import HelpTip from './HelpTip.vue'
 import { fmtInt, fmtMoney, fetchCustomers } from './format.js'
 import { t } from '../../utils/i18n.js'
 

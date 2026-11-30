@@ -34,6 +34,15 @@ interface CustomerProfileProvider
     public function build(int $userId): array;
 
     /**
+     * Previzualizarea profilului unui cont (cel de personal nu are profil): același calcul ca `build()`, dar nu se salvează
+     * nimic. Rezultatul: `built`, `empty` sau `opt_out` (fără previzualizare, opoziția se respectă) și `profile` în forma
+     * din `profile()` (`null` la `opt_out`).
+     *
+     * @return array{result: string, profile: array<string, mixed>|null}
+     */
+    public function preview(int $userId): array;
+
+    /**
      * Agregatul pe clienții cu profil, fără persoane: `total`, `segments` [{segment, customers, orders_value, with_consent}],
      * `stages` [{stage, customers}], `top_interests_by_segment` {segment: [{dimension, dim_key, label, customers}]},
      * `risk` {at_risk, lost: {customers, value}}, `min_cell`, `suppressed_cells`, iar cu filtrul `interest`

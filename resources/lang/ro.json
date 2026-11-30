@@ -647,5 +647,13 @@
     "Generate the profile now": "Generează profilul acum",
     "Generating…": "Se generează…",
     "There are no orders or browsing for this customer.": "Nu există comenzi sau navigare pentru acest client.",
-    "The profile could not be generated. Try again.": "Profilul nu a putut fi generat. Încearcă din nou."
+    "The profile could not be generated. Try again.": "Profilul nu a putut fi generat. Încearcă din nou.",
+    "Generate a preview (staff account)": "Generează o previzualizare (cont de personal)",
+    "There are no orders or browsing for this account, so the preview is empty.": "Nu există comenzi sau navigare pentru acest cont, deci previzualizarea e goală.",
+    "Preview — the staff account does not enter profiles, segments and tags; it is not saved.": "Previzualizare — contul de personal nu intră în profile, segmente și tag-uri; nu se salvează.",
+    "Close the preview": "Închide previzualizarea",
+    "Computed now (not saved):": "Calculat acum (nesalvat):",
+    "Recalculate now": "Recalculează acum",
+    "Recalculating…": "Se recalculează…",
+    "The preview could not be generated. Try again.": "Previzualizarea nu a putut fi generată. Încearcă din nou."
 }

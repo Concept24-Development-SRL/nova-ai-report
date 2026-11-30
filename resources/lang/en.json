@@ -647,5 +647,13 @@
     "Generate the profile now": "Generate the profile now",
     "Generating…": "Generating…",
     "There are no orders or browsing for this customer.": "There are no orders or browsing for this customer.",
-    "The profile could not be generated. Try again.": "The profile could not be generated. Try again."
+    "The profile could not be generated. Try again.": "The profile could not be generated. Try again.",
+    "Generate a preview (staff account)": "Generate a preview (staff account)",
+    "There are no orders or browsing for this account, so the preview is empty.": "There are no orders or browsing for this account, so the preview is empty.",
+    "Preview — the staff account does not enter profiles, segments and tags; it is not saved.": "Preview — the staff account does not enter profiles, segments and tags; it is not saved.",
+    "Close the preview": "Close the preview",
+    "Computed now (not saved):": "Computed now (not saved):",
+    "Recalculate now": "Recalculate now",
+    "Recalculating…": "Recalculating…",
+    "The preview could not be generated. Try again.": "The preview could not be generated. Try again."
 }

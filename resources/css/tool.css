@@ -2,7 +2,7 @@
    Tokenii de design ai tab-urilor KPI și ai sferei de interese (.isf): aceleași valori pe ambele, tema urmărește Nova (html.dark).
    Fontul e cel al CMS-ului (Nova): nu se încarcă alt font; ierarhia vine din mărime, grosime și litere mari.
    --------------------------------------------------------------------------------------------------------------- */
-.isf, .nar-k {
+.isf, .nar-k, .isf-tip-pop {
     --isf-bad: #B91C1C;
     --isf-font-head: inherit; --isf-font-mono: inherit;
     --isf-bg1: #F8FAFC; --isf-bg2: #FFFFFF; --isf-panel: #FFFFFF; --isf-panel-2: #F1F5F9; --isf-line: #E2E8F0; --isf-line-2: #CBD5E1;
@@ -11,7 +11,7 @@
     --isf-stage-1: rgba(37,99,235,.08); --isf-stage-2: #F8FAFC; --isf-tip: rgba(255,255,255,.97); --isf-hover: #F1F5F9;
     --isf-insight-1: rgba(217,119,6,.10); --isf-insight-line: #FCD34D; --isf-err: #B91C1C; --isf-up: #D97706; --isf-down: #2563EB; --isf-flat: #64748B;
     --isf-shadow: 0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.08); }
-.dark .isf, .dark .nar-k {
+.dark .isf, .dark .nar-k, .dark .isf-tip-pop {
     --isf-bad: #FFB4A8;
     --isf-bg1: #060A13; --isf-bg2: #0E1A33; --isf-panel: rgba(13,21,38,.9); --isf-panel-2: #0A1120; --isf-line: #1F2B44; --isf-line-2: #2A3A57;
     --isf-text: #E6EDF7; --isf-strong: #FFFFFF; --isf-mut: #9FB0C9; --isf-mut-2: #8EA3C2; --isf-warm: #F5C46B; --isf-cool: #8CC4FF;
@@ -1089,4 +1089,7 @@ button.nar-product-link { background: none; border: 0; padding: 0; cursor: point
 @media (prefers-reduced-motion: reduce) { .nar-k *, .nar-k *::before { animation: none !important; transition: none !important; } }
 
 /* Termeni explicați la trecerea mouse-ului (segmente, etape) */
+.isf-tip-pop { position: fixed; z-index: 100000; box-sizing: border-box; max-width: min(320px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--isf-line-2); background: var(--isf-bg2); color: var(--isf-text); box-shadow: 0 6px 20px rgba(15,23,42,.18); font-size: 12.5px; line-height: 1.45; font-weight: 400; text-align: left; text-transform: none; letter-spacing: normal; pointer-events: none; }
+.dark .isf-tip-pop { box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.isf-help:focus-visible { outline: 2px solid var(--isf-accent); outline-offset: 2px; border-radius: 3px; }
 .isf-help { cursor: help; text-decoration: underline dotted; text-decoration-color: var(--isf-mut); text-underline-offset: 3px; }
