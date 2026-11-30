@@ -213,6 +213,11 @@ const STRATEGIES = {
     legacy_random: 'Aleatoriu din categorie (vechi)',
     legacy_bestsellers: 'Cele mai vândute (vechi)',
     none: 'Nimic (control)',
+    bought_together: 'Cumpărate împreună',
+    viewed_together: 'Văzute împreună',
+    trending: 'În trend',
+    top_viewed: 'Cele mai văzute',
+    top_carted: 'Cele mai puse în coș',
 }
 const SOURCES = {
     hybrid: 'Calcul hibrid',
@@ -225,14 +230,26 @@ const SOURCES = {
     fallback_legacy: 'Listă veche (rezervă)',
     fallback_newest: 'Cele mai noi',
     legacy: 'Comportament vechi',
+    bought_together: 'Cumpărate împreună',
+    two_hop: 'Legătură prin alt produs',
+    similarity_transfer: 'Seamănă cu ce se cumpără împreună',
+    viewed_together: 'Văzute împreună',
+    ai_map: 'Hartă de complementaritate',
+    trending: 'În trend',
+    popular: 'Popular în perioada aleasă',
     unknown: 'Sursă necunoscută',
 }
 
+// Etichetele vin din server (experiment.labels): o strategie sau o sursă nouă apare cu numele ei fără o nouă versiune a
+// pachetului; dicționarul local rămâne rezervă pentru un server care nu le trimite.
+const strategyName = (key) => experiment.value?.labels?.strategies?.[key] ?? STRATEGIES[key]
+const sourceName = (key) => experiment.value?.labels?.sources?.[key] ?? SOURCES[key]
+
 const strategyLabel = (key) => {
     const [head, source] = String(key).split('.')
-    const base = STRATEGIES[head] ?? STRATEGIES[key] ?? key
+    const base = strategyName(head) ?? strategyName(key) ?? key
 
-    return source ? `${base} · ${SOURCES[source] ?? source}` : base
+    return source ? `${base} · ${sourceName(source) ?? source}` : base
 }
 
 const columns = [
@@ -284,7 +301,7 @@ const tables = computed(() => [
         key: 'source',
         title: 'Pe sursa produsului',
         note: 'De unde vine fiecare produs afișat (calcul propriu, liste importate, fixat de echipă). Expunerea e a blocului, nu a produsului: aici rămân zero.',
-        rows: rowsOf(data.value?.by_source, (entry) => SOURCES[entry.key] ?? entry.key),
+        rows: rowsOf(data.value?.by_source, (entry) => sourceName(entry.key) ?? entry.key),
     },
 ])
 

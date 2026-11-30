@@ -20,7 +20,9 @@ interface RecommendationInsightsProvider
      *   `p_value`, `mde` ({absolute, relative}) și `significant`;
      * - `srm`: `{expected_control_percent, observed_control_percent, n_test, n_control, chi2, p_value, alarm}`;
      * - `verdict`: `{tone: good|bad|neutral|warn, headline, detail}`;
-     * - `generated_at`.
+     * - `generated_at`;
+     * - `labels`: `{strategies: {valoare: etichetă}, sources: {valoare: etichetă}}` (aplicația le citește din `Strategy::label()` /
+     *   `RelationSource::label()`; fila le folosește în locul dicționarului local, care rămâne rezervă).
      *
      * @return array<string, mixed>
      */
