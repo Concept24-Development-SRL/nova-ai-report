@@ -655,5 +655,7 @@
     "Computed now (not saved):": "Computed now (not saved):",
     "Recalculate now": "Recalculate now",
     "Recalculating…": "Recalculating…",
-    "The preview could not be generated. Try again.": "The preview could not be generated. Try again."
+    "The preview could not be generated. Try again.": "The preview could not be generated. Try again.",
+    "Recommendation Block Shown": "Recommendation Block Shown",
+    "Domain: recommendation": "Recommendations"
 }

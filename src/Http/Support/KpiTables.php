@@ -15,6 +15,9 @@ class KpiTables
     /** Rollup-ul intereselor (sfera interesului): apare cu migrarea modulului Kpi, dar nu condiționează restul rapoartelor. */
     public const INTERESTS = 'kpi_daily_interests';
 
+    /** Rollup-ul recomandărilor (tabul „Recomandări”): apare cu migrarea modulului Kpi, dar nu condiționează restul rapoartelor. */
+    public const RECOMMENDATIONS = 'kpi_daily_recommendations';
+
     /**
      * Whether the Kpi module's tables exist (the module can be off or not migrated).
      * `nova-ai-report.kpi_force_unavailable` simulates their absence (tests).
@@ -38,5 +41,11 @@ class KpiTables
     public static function interestsAvailable(): bool
     {
         return self::available() && Schema::hasTable(self::INTERESTS);
+    }
+
+    /** Tabelele KPI și rollup-ul recomandărilor există. */
+    public static function recommendationsAvailable(): bool
+    {
+        return self::available() && Schema::hasTable(self::RECOMMENDATIONS);
     }
 }

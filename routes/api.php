@@ -14,6 +14,7 @@ use Concept24\NovaAiReport\Http\Controllers\PagesController;
 use Concept24\NovaAiReport\Http\Controllers\ProductsController;
 use Concept24\NovaAiReport\Http\Controllers\PromptController;
 use Concept24\NovaAiReport\Http\Controllers\RealtimeController;
+use Concept24\NovaAiReport\Http\Controllers\RecommendationsController;
 use Concept24\NovaAiReport\Http\Controllers\RetentionController;
 use Concept24\NovaAiReport\Http\Controllers\SalesController;
 use Concept24\NovaAiReport\Http\Controllers\SearchController;
@@ -53,6 +54,8 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
     Route::get('/search', [SearchController::class, 'show']);
 
     Route::get('/funnels', [FunnelsController::class, 'show']);
+
+    Route::get('/recommendations', [RecommendationsController::class, 'show']);
 
     Route::get('/realtime', [RealtimeController::class, 'show']);
 

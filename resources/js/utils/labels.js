@@ -59,6 +59,9 @@ const EVENT_LABELS = {
     voucher_failed:      'Voucher Failed',
     purchase:            'Purchase',
 
+    // Recommendations
+    rec_exposure:        'Recommendation Block Shown',
+
     // Account
     sign_up:             'Sign Up',
     sign_up_started:     'Registration Form Shown',
@@ -120,6 +123,7 @@ const DOMAIN_LABELS = {
     content: 'Domain: content',
     category: 'Domain: category',
     homepage: 'Domain: homepage',
+    recommendation: 'Domain: recommendation',
 }
 
 /** Convert any slug to Title Case as fallback. */

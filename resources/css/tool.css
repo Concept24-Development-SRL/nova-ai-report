@@ -1093,3 +1093,45 @@ button.nar-product-link { background: none; border: 0; padding: 0; cursor: point
 .dark .isf-tip-pop { box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .isf-help:focus-visible { outline: 2px solid var(--isf-accent); outline-offset: 2px; border-radius: 3px; }
 .isf-help { cursor: help; text-decoration: underline dotted; text-decoration-color: var(--isf-mut); text-underline-offset: 3px; }
+
+/* Tabul „Recomandări”: verdictul experimentului, alarma de alocare, cardurile de metrici (test față de control) */
+.nar-k { --nar-reco-warn: #B45309; --nar-reco-warn-bg: rgba(180, 83, 9, .10); }
+.dark .nar-k { --nar-reco-warn: #F5C46B; --nar-reco-warn-bg: rgba(245, 196, 107, .10); }
+.nar-reco-verdict { padding: 18px 20px; background: var(--isf-panel); border: 1px solid var(--isf-line); border-left: 6px solid var(--isf-flat); border-radius: 18px; }
+.nar-reco-verdict--good { border-left-color: var(--isf-good); }
+.nar-reco-verdict--bad { border-left-color: var(--isf-bad); }
+.nar-reco-verdict--warn { border-left-color: var(--nar-reco-warn); }
+.nar-reco-verdict__label { font-family: var(--isf-font-mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--isf-mut-2); }
+.nar-reco-verdict__head { margin-top: 4px; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--isf-strong); }
+.nar-reco-verdict__detail { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--isf-text); max-width: 80ch; }
+.nar-reco-verdict__meta { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--isf-mut); max-width: 80ch; }
+.nar-reco-alarm { margin-top: 12px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--isf-bad); background: rgba(185, 28, 28, .08); color: var(--isf-bad); font-size: 13.5px; line-height: 1.55; }
+.dark .nar-reco-alarm { background: rgba(255, 180, 168, .08); }
+.nar-reco-alarm strong { display: block; font-size: 14.5px; }
+.nar-reco-ok { margin-top: 10px; font-size: 12.5px; color: var(--isf-mut); }
+.nar-reco-metric { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; background: var(--isf-panel); border: 1px solid var(--isf-line); border-top: 4px solid var(--isf-flat); border-radius: 18px; }
+.nar-reco-metric--good { border-top-color: var(--isf-good); }
+.nar-reco-metric--bad { border-top-color: var(--isf-bad); }
+.nar-reco-metric__title { font-size: 16px; font-weight: 600; color: var(--isf-strong); }
+.nar-reco-metric__what { font-size: 13px; line-height: 1.5; color: var(--isf-mut); }
+.nar-reco-metric__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nar-reco-metric__pair > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--isf-panel-2); border-radius: 12px; min-width: 0; }
+.nar-reco-metric__who { font-family: var(--isf-font-mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--isf-mut-2); }
+.nar-reco-metric__num { font-size: 22px; font-weight: 600; line-height: 1.2; color: var(--isf-strong); font-variant-numeric: tabular-nums; }
+.nar-reco-metric__n { font-size: 12px; color: var(--isf-mut); }
+.nar-reco-metric__status { font-size: 13px; font-weight: 600; color: var(--isf-text); }
+.nar-reco-metric--good .nar-reco-metric__status { color: var(--isf-good); }
+.nar-reco-metric--bad .nar-reco-metric__status { color: var(--isf-bad); }
+.nar-reco-metric__rows { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.nar-reco-metric__rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.nar-reco-metric__rows span { color: var(--isf-mut); }
+.nar-reco-metric__rows strong { font-weight: 600; color: var(--isf-text); font-variant-numeric: tabular-nums; }
+.nar-reco-group { display: inline-block; padding: 1px 8px; border-radius: 9999px; font-size: 12px; font-weight: 600; background: var(--isf-panel-2); color: var(--isf-mut); }
+.nar-reco-group--test { background: var(--isf-accent-soft); color: var(--isf-link); }
+.nar-reco-help { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.55; color: var(--isf-text); max-width: 85ch; }
+.nar-reco-help strong { color: var(--isf-strong); }
+@media (max-width: 640px) {
+    .nar-reco-verdict { padding: 14px 16px; }
+    .nar-reco-verdict__head { font-size: 17px; }
+    .nar-reco-metric__num { font-size: 19px; }
+}
