@@ -19,6 +19,7 @@
     "Recovery rate": "Rata de recuperare",
     "With and without a reminder email": "Cu și fără mail de reamintire",
     "Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.": "Doar coșurile clienților cu cont, pentru că doar ei pot primi mailul de reamintire: dacă mailul a plecat și câte dintre aceste coșuri s-au transformat în comandă. Vizitatorii fără cont nu intră în această comparație.",
+    "The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.": "Mailul de reamintire pleacă acum doar abonaților la newsletter, deci cele două rânduri compară grupuri diferite de clienți: diferența dintre ele nu arată efectul mailului.",
     "No abandoned carts in this period.": "Niciun coș abandonat în această perioadă.",
     "Sent a reminder email": "Au primit mail de reamintire",
     "No reminder email": "Fără mail de reamintire",

@@ -19,6 +19,7 @@
     "Recovery rate": "Recovery rate",
     "With and without a reminder email": "With and without a reminder email",
     "Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.": "Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.",
+    "The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.": "The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.",
     "No abandoned carts in this period.": "No abandoned carts in this period.",
     "Sent a reminder email": "Sent a reminder email",
     "No reminder email": "No reminder email",

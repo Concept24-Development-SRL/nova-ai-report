@@ -71,7 +71,8 @@ class SalesController extends Controller
      * Coșurile abandonate în perioadă (din `kpi_abandoned_carts`) și ce s-a recuperat din ele; `null` când tabelul lipsește.
      * Recuperat = coșul abandonat în perioadă la care clientul a plasat apoi o comandă (în 30 de zile). Rata de
      * recuperare se calculează și separat pentru coșurile cu și fără mail de reamintire, doar pe coșurile clienților cu cont
-     * (vizitatorii nu pot primi mail).
+     * (vizitatorii nu pot primi mail). Mailul de reamintire pleacă doar abonaților la newsletter: comparația cu / fără
+     * reamintire compară grupuri diferite și nu arată efectul mailului.
      *
      * @return array{current: array<string, mixed>, previous: array<string, mixed>}|null
      */

@@ -48,6 +48,7 @@ import axios from 'axios'
                         :note="t('Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.')"
                     />
                     <DataTable :columns="reminderColumns" :rows="reminderRows" :empty="t('No abandoned carts in this period.')" />
+                    <p class="nar-note mt-3">{{ t("The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.") }}</p>
                 </Card>
             </section>
 
