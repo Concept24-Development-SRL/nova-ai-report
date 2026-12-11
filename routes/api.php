@@ -1,5 +1,6 @@
 <?php
 
+use Concept24\NovaAiReport\Http\Controllers\AbandonedCartsController;
 use Concept24\NovaAiReport\Http\Controllers\AcquisitionController;
 use Concept24\NovaAiReport\Http\Controllers\BiAgentController;
 use Concept24\NovaAiReport\Http\Controllers\ConversationController;
@@ -42,6 +43,10 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
     Route::get('/overview', [OverviewController::class, 'show']);
 
     Route::get('/sales', [SalesController::class, 'show']);
+
+    Route::get('/sales/abandoned-carts', [AbandonedCartsController::class, 'index']);
+
+    Route::get('/sales/abandoned-carts/export', [AbandonedCartsController::class, 'export']);
 
     Route::get('/traffic', [TrafficController::class, 'show']);
 

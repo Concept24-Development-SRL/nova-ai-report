@@ -50,6 +50,52 @@ import axios from 'axios'
                     <DataTable :columns="reminderColumns" :rows="reminderRows" :empty="t('No abandoned carts in this period.')" />
                     <p class="nar-note mt-3">{{ t("The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.") }}</p>
                 </Card>
+
+                <div class="nar-grid-2">
+                    <Card class="nar-panel">
+                        <SectionHeading
+                            level="group"
+                            :title="t('Carts that cannot get a reminder')"
+                            :note="t('Carts of visitors without an account: the shop has no email address to remind them. Asking for the email earlier in checkout is the usual way to reach them.')"
+                        />
+                        <div class="nar-tile-grid">
+                            <KpiCard tile :label="t('Carts without an account')" :value="abandoned.current.without_account?.count ?? null" :previous="abandonedPrev('without_account', 'count')" format="number" icon="fas fa-user-slash" :inverse="true" />
+                            <KpiCard tile :label="t('Their value')" :value="abandoned.current.without_account?.value ?? null" :previous="abandonedPrev('without_account', 'value')" format="currency" icon="fas fa-hand-holding-usd" :inverse="true" />
+                        </div>
+                    </Card>
+
+                    <Card class="nar-panel">
+                        <SectionHeading
+                            level="group"
+                            :title="t('Time to recovery')"
+                            :note="t('How long after the abandonment the recovered carts became orders. It shows when a reminder still has a chance: the usual series is one email after an hour, one after a day, one after two days.')"
+                        />
+                        <DataTable :columns="recoveryColumns" :rows="recoveryRows" :empty="t('No recovered carts in this period.')" />
+                    </Card>
+                </div>
+
+                <Card v-if="automation" class="nar-panel">
+                    <SectionHeading
+                        level="group"
+                        :title="t('What the abandoned-cart automation brings')"
+                        :note="t('Carts entered in the automation: the customers who got the emails compared with the control group, who got nothing. The difference between the two recovery rates is the effect of the emails; the verdict, with its confidence, is in the automation report.')"
+                    />
+                    <div class="nar-tile-grid">
+                        <KpiCard tile :label="t('Recovery with the emails')" :value="automation.test.recovery_rate" format="percent" icon="fas fa-envelope" />
+                        <KpiCard tile :label="t('Recovery in the control group')" :value="automation.control.recovery_rate" format="percent" icon="fas fa-user-friends" />
+                        <KpiCard tile :label="t('Carts with emails')" :value="automation.test.enrolled" format="number" icon="fas fa-cart-arrow-down" />
+                        <KpiCard tile :label="t('Carts in the control group')" :value="automation.control.enrolled" format="number" icon="fas fa-cart-arrow-down" />
+                    </div>
+                    <DataTable class="mt-4" :columns="stepColumns" :rows="stepRows" :empty="t('No email sent in this period.')" />
+                    <p class="nar-note mt-3">
+                        {{ t('For comparison, published averages for abandoned-cart emails: about 6% of recipients click and 1.5–3.3% place an order (Klaviyo, Omnisend). They count an order within 5 days of the email; here it is any order within 30 days of the abandonment.') }}
+                        <template v-for="flow in automation.flows" :key="flow.id">
+                            <a :href="novaUrl(`/automations/${flow.id}`)" class="nar-product-link">{{ t('Report') }}: {{ flow.name }}</a>
+                        </template>
+                    </p>
+                </Card>
+
+                <AbandonedCartsList :date-range="dateRange" />
             </section>
 
             <Card class="nar-panel mb-6">
@@ -76,6 +122,7 @@ import axios from 'axios'
 <script setup>
 import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, watch, onMounted, computed } from 'vue'
+import AbandonedCartsList from '../AbandonedCartsList.vue'
 import KpiCard from '../KpiCard.vue'
 import SectionHeading from '../SectionHeading.vue'
 import DataTable from '../DataTable.vue'
@@ -106,9 +153,45 @@ function prev(key) {
 
 const abandoned = computed(() => data.value?.abandoned_carts ?? null)
 
-function abandonedPrev(key) {
-    return props.dateRange?.compareFrom ? (abandoned.value?.previous?.[key] ?? null) : null
+function abandonedPrev(key, sub = null) {
+    if (!props.dateRange?.compareFrom) { return null }
+    const value = abandoned.value?.previous?.[key]
+
+    return (sub ? value?.[sub] : value) ?? null
 }
+
+const automation = computed(() => abandoned.value?.automation ?? null)
+const novaUrl = (path) => (typeof Nova !== 'undefined' && Nova.url ? Nova.url(path) : path)
+
+const recoveryColumns = computed(() => [
+    { key: 'label', label: t('After') },
+    { key: 'count', label: t('Recovered carts'), align: 'right', format: 'number' },
+    { key: 'share', label: t('Share'), align: 'right', format: 'percent' },
+])
+
+const recoveryRows = computed(() => {
+    const buckets = abandoned.value?.current?.recovery_time
+    if (!buckets) { return [] }
+    const sum = Object.values(buckets).reduce((total, count) => total + count, 0)
+    if (!sum) { return [] }
+    const labels = { under_1h: 'Under an hour', under_24h: '1 to 24 hours', under_3d: '1 to 3 days', over_3d: '3 to 30 days' }
+
+    return Object.entries(labels).map(([key, label]) => ({ label: t(label), count: buckets[key] ?? 0, share: Math.round((buckets[key] ?? 0) / sum * 1000) / 10 }))
+})
+
+const stepColumns = computed(() => [
+    { key: 'step', label: t('Email') },
+    { key: 'sent', label: t('Sent'), align: 'right', format: 'number' },
+    { key: 'clicked', label: t('Clicked'), align: 'right', format: 'number' },
+    { key: 'click_rate', label: t('Click rate'), align: 'right', format: 'percent' },
+    { key: 'recovered', label: t('Orders after the email'), align: 'right', format: 'number' },
+    { key: 'order_rate', label: t('Order rate'), align: 'right', format: 'percent' },
+])
+
+const stepRows = computed(() => (automation.value?.steps ?? []).map((step, index) => ({
+    ...step,
+    step: `${automation.value.flows.length > 1 ? (automation.value.flows.find((flow) => flow.id === step.flow_id)?.name ?? '') + ' · ' : ''}${t('Email')} ${index + 1}`,
+})))
 
 const reminderColumns = computed(() => [
     { key: 'group', label: t('Customers') },

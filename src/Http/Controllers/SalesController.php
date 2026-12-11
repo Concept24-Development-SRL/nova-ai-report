@@ -74,7 +74,7 @@ class SalesController extends Controller
      * (vizitatorii nu pot primi mail). Mailul de reamintire pleacă doar abonaților la newsletter: comparația cu / fără
      * reamintire compară grupuri diferite și nu arată efectul mailului.
      *
-     * @return array{current: array<string, mixed>, previous: array<string, mixed>}|null
+     * @return array{current: array<string, mixed>, previous: array<string, mixed>, automation: array<string, mixed>|null}|null
      */
     private function abandonedCarts(Carbon $from, Carbon $to, Carbon $compareFrom, Carbon $compareTo): ?array
     {
@@ -83,8 +83,9 @@ class SalesController extends Controller
         }
 
         return [
-            'current'  => $this->abandonedCartsBetween($from, $to),
-            'previous' => $this->abandonedCartsBetween($compareFrom, $compareTo),
+            'current'    => $this->abandonedCartsBetween($from, $to),
+            'previous'   => $this->abandonedCartsBetween($compareFrom, $compareTo),
+            'automation' => $this->abandonedCartsAutomation($from, $to),
         ];
     }
 
@@ -101,7 +102,13 @@ class SalesController extends Controller
                 COALESCE(SUM(reminder_sent_at IS NOT NULL), 0) AS with_reminder,
                 COALESCE(SUM(reminder_sent_at IS NOT NULL AND recovered_at IS NOT NULL), 0) AS with_reminder_recovered,
                 COALESCE(SUM(user_id IS NOT NULL AND reminder_sent_at IS NULL), 0) AS without_reminder,
-                COALESCE(SUM(user_id IS NOT NULL AND reminder_sent_at IS NULL AND recovered_at IS NOT NULL), 0) AS without_reminder_recovered
+                COALESCE(SUM(user_id IS NOT NULL AND reminder_sent_at IS NULL AND recovered_at IS NOT NULL), 0) AS without_reminder_recovered,
+                COALESCE(SUM(user_id IS NULL), 0) AS guest_count,
+                COALESCE(SUM(CASE WHEN user_id IS NULL THEN cart_value ELSE 0 END), 0) AS guest_value,
+                COALESCE(SUM(recovered_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) < 60), 0) AS rec_1h,
+                COALESCE(SUM(recovered_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) >= 60 AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) < 1440), 0) AS rec_24h,
+                COALESCE(SUM(recovered_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) >= 1440 AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) < 4320), 0) AS rec_3d,
+                COALESCE(SUM(recovered_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) >= 4320), 0) AS rec_over
             ')
             ->first();
 
@@ -118,6 +125,78 @@ class SalesController extends Controller
             'recovery_rate'    => $rate((int) $row->recovered, $abandoned),
             'with_reminder'    => ['abandoned' => $withReminder, 'recovered' => (int) $row->with_reminder_recovered, 'recovery_rate' => $rate((int) $row->with_reminder_recovered, $withReminder)],
             'without_reminder' => ['abandoned' => $without, 'recovered' => (int) $row->without_reminder_recovered, 'recovery_rate' => $rate((int) $row->without_reminder_recovered, $without)],
+            'without_account'  => ['count' => (int) $row->guest_count, 'value' => round((float) $row->guest_value, 2)],
+            'recovery_time'    => ['under_1h' => (int) $row->rec_1h, 'under_24h' => (int) $row->rec_24h, 'under_3d' => (int) $row->rec_3d, 'over_3d' => (int) $row->rec_over],
+        ];
+    }
+
+    /**
+     * Efectul automatizării „Coș abandonat” în perioadă: grupul de test față de cel de control și, pe pas de mail,
+     * trimis → click → recuperat. `null` când tabelele automatizărilor lipsesc sau niciun episod din perioadă nu a intrat într-un flux.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function abandonedCartsAutomation(Carbon $from, Carbon $to): ?array
+    {
+        if (! Schema::hasTable('automation_enrolments') || ! Schema::hasTable('automation_messages') || ! Schema::hasTable('automation_flows')) {
+            return null;
+        }
+
+        $range = [$from->copy()->startOfDay()->toDateTimeString(), $to->copy()->endOfDay()->toDateTimeString()];
+        $base  = fn () => DB::table('kpi_abandoned_carts as a')
+            ->join('automation_enrolments as e', 'e.subject_key', '=', DB::raw("CONCAT('cart_episode:', a.id)"))
+            ->whereBetween('a.abandoned_at', $range)
+            ->where('e.eligible', 1);
+
+        $groups = $base()->selectRaw('
+            e.holdout AS holdout,
+            COUNT(DISTINCT a.id) AS enrolled,
+            COUNT(DISTINCT CASE WHEN a.recovered_at IS NOT NULL THEN a.id END) AS recovered
+        ')->groupBy('e.holdout')->get()->keyBy(fn ($r) => (int) $r->holdout);
+
+        if ($groups->isEmpty()) {
+            return null;
+        }
+
+        $group = function (int $holdout) use ($groups): array {
+            $enrolled  = (int) ($groups[$holdout]->enrolled ?? 0);
+            $recovered = (int) ($groups[$holdout]->recovered ?? 0);
+
+            return ['enrolled' => $enrolled, 'recovered' => $recovered, 'recovery_rate' => $enrolled > 0 ? round($recovered / $enrolled * 100, 2) : null];
+        };
+
+        $steps = $base()
+            ->join('automation_messages as m', 'm.enrolment_id', '=', 'e.id')
+            ->where('m.holdout', 0)->whereNotNull('m.sent_at')
+            ->selectRaw('
+                m.flow_id AS flow_id,
+                m.step_id AS step_id,
+                COUNT(*) AS sent,
+                COALESCE(SUM(m.clicked_at IS NOT NULL), 0) AS clicked,
+                COALESCE(SUM(a.recovered_at IS NOT NULL AND a.recovered_at > m.sent_at), 0) AS recovered,
+                MIN(m.sent_at) AS first_sent
+            ')
+            ->groupBy('m.flow_id', 'm.step_id')
+            ->orderBy('m.flow_id')->orderBy('first_sent')
+            ->get()
+            ->map(fn ($r): array => [
+                'flow_id'    => (int) $r->flow_id,
+                'step_id'    => $r->step_id,
+                'sent'       => (int) $r->sent,
+                'clicked'    => (int) $r->clicked,
+                'recovered'  => (int) $r->recovered,
+                'click_rate' => $r->sent > 0 ? round($r->clicked / $r->sent * 100, 2) : null,
+                'order_rate' => $r->sent > 0 ? round($r->recovered / $r->sent * 100, 2) : null,
+            ])->all();
+
+        $flowIds = $base()->distinct()->pluck('e.flow_id')->all();
+
+        return [
+            'test'    => $group(0),
+            'control' => $group(1),
+            'steps'   => $steps,
+            'flows'   => DB::table('automation_flows')->whereIn('id', $flowIds)->orderBy('id')->get(['id', 'name'])
+                ->map(fn ($f): array => ['id' => (int) $f->id, 'name' => (string) $f->name])->all(),
         ];
     }
 
