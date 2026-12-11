@@ -48,7 +48,7 @@ import axios from 'axios'
                 />
             </div>
 
-            <!-- Rata de click în liste: „văzut” = cardul a fost cel puțin pe jumătate vizibil o secundă -->
+            <!-- Rata de click în liste: „afișat” = cardul a fost cel puțin pe jumătate vizibil o secundă -->
             <section v-if="listPerf && listPerf.available">
                 <SectionHeading
                     :title="t('Click rate in lists')"

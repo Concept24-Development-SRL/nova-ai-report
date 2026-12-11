@@ -128,10 +128,10 @@ class ProductsController extends Controller
         }, "produse-{$from->toDateString()}-{$to->toDateString()}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /** Produse cu cel puțin atâtea apariții în liste intră în „văzute mult, apăsate puțin”. */
+    /** Produse cu cel puțin atâtea afișări în liste intră în „Multe afișări, puține clickuri”. */
     private const IGNORED_MIN_IMPRESSIONS = 10;
 
-    /** Rata de click (%) sub care un produs văzut des e „apăsat puțin” (aceeași regulă ca la benzile ignorate). */
+    /** Rata de click (%) sub care un produs afișat des are „puține clickuri” (aceeași regulă ca la benzile afișate des, cu puține clickuri). */
     private const IGNORED_MAX_CLICK_RATE = 2;
 
     /**

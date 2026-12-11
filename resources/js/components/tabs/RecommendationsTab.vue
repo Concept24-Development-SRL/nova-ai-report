@@ -34,7 +34,7 @@
             <template v-if="experiment?.primary">
                 <SectionHeading
                     title="Ce comparăm (metricile principale)"
-                    note="Doar vizitatorii care au văzut un bloc de recomandări, urmăriți 7 zile de la prima expunere, fiecare o singură dată. Un vizitator de test e comparat cu unul de control, nu cu o perioadă anterioară: așa nu ne păcălesc sezonul sau campaniile."
+                    note="Doar vizitatorii cărora li s-a afișat un bloc de recomandări, urmăriți 7 zile de la prima expunere, fiecare o singură dată. Un vizitator de test e comparat cu unul de control, nu cu o perioadă anterioară: așa nu ne păcălesc sezonul sau campaniile."
                 />
                 <div class="nar-grid-2">
                     <MetricCard
@@ -179,11 +179,11 @@ const primaryItems = computed(() => [
     {
         key: 'ctr',
         title: 'Rata de click pe recomandări (CTR)',
-        what: 'Din produsele recomandate pe care le-a văzut un vizitator, ce parte a apăsat, în medie pe vizitator. Controlul vede blocurile vechi sau nimic, deci compararea e posibilă doar când ambele grupuri au impresii.',
+        what: 'Din produsele recomandate afișate unui vizitator, pe ce parte a dat click, în medie pe vizitator. Controlului i se afișează blocurile vechi sau nimic, deci compararea e posibilă doar când ambele grupuri au afișări.',
         metric: experiment.value?.primary?.ctr,
         format: 'rate',
         digits: 2,
-        unavailable: 'CTR-ul nu se poate compara: unul dintre grupuri nu a văzut produse recomandate.',
+        unavailable: 'CTR-ul nu se poate compara: unuia dintre grupuri nu i s-au afișat produse recomandate.',
     },
 ])
 

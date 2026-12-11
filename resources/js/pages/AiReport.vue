@@ -153,7 +153,7 @@ const FRAME_META = {
     pages: { eyebrow: 'Pagini', title: 'Paginile site-ului', subtitle: 'Ce pagini sunt cele mai vizitate, pe care intră vizitatorii și de unde pleacă.' },
     ux: { eyebrow: 'Comportament', title: 'Cum se poartă vizitatorii', subtitle: 'Cum folosesc vizitatorii meniul, pagina și site-ul, și unde se blochează.' },
     events: { eyebrow: 'Evenimente', title: 'Evenimente măsurate', subtitle: 'Ce acțiuni fac vizitatorii pe site (clicuri, adăugări în coș, plăți) și cât de des.' },
-    products: { eyebrow: 'Produse', title: 'Produsele din listări', subtitle: 'Ce produse sunt văzute, ce produse sunt apăsate și care atrag atenția fără să convingă.' },
+    products: { eyebrow: 'Produse', title: 'Produsele din listări', subtitle: 'Ce produse se afișează, pe care se dă click, care atrag atenția fără să convingă și cum stau cu stocul.' },
     search: { eyebrow: 'Căutare', title: 'Căutarea pe site', subtitle: 'Ce caută vizitatorii, ce nu găsesc și cum își reformulează căutările.' },
     retention: { eyebrow: 'Retenție', title: 'Clienți care se întorc', subtitle: 'Câți clienți și vizitatori revin după prima vizită sau comandă, pe luni.' },
     recommendations: { eyebrow: 'Recomandări', title: 'Ajută recomandările de produse?', subtitle: 'Vizitatorii cu recomandările noi față de cei cu comportamentul vechi: adăugări în coș, clickuri și cât de sigure sunt cifrele.' },
