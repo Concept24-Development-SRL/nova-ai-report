@@ -89,7 +89,7 @@ import axios from 'axios'
             <!-- Product tables (tab switcher) -->
             <Card class="nar-panel">
                 <!-- Tab buttons -->
-                <div class="flex flex-wrap gap-2 mb-5 border-b border-gray-200 dark:border-gray-700 pb-3">
+                <div class="flex flex-wrap items-center gap-2 mb-5 border-b border-gray-200 dark:border-gray-700 pb-3">
                     <button
                         v-for="tab in productTabs"
                         :key="tab.key"
@@ -102,7 +102,11 @@ import axios from 'axios'
                     >
                         {{ tab.label }}
                     </button>
+                    <button type="button" class="nar-ptab ml-auto px-3 py-1.5 rounded-md text-xs font-semibold" :disabled="exporting" @click="exportCsv">
+                        <i class="fas fa-file-arrow-down mr-1" aria-hidden="true"></i>{{ exporting ? t('Loading...') : t('Export CSV') }}
+                    </button>
                 </div>
+                <p class="nar-note mb-3">{{ t('Favorites = additions in the selected period. Stock alerts = customers waiting now for the product to be back in stock. Stock = units in stock now, all variants. The export lists every product with activity in the period, with stock or with stock alerts.') }}</p>
 
                 <!-- Table -->
                 <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
@@ -122,6 +126,9 @@ import axios from 'axios'
                                     {{ t('ATC') }}
                                 </th>
                                 <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                                    {{ t('Favorites') }}
+                                </th>
+                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
                                     {{ t('Purchases') }}
                                 </th>
                                 <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
@@ -129,6 +136,12 @@ import axios from 'axios'
                                 </th>
                                 <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
                                     {{ t('Revenue') }}
+                                </th>
+                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                                    {{ t('Stock alerts') }}
+                                </th>
+                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
+                                    {{ t('Stock') }}
                                 </th>
                             </tr>
                         </thead>
@@ -156,6 +169,9 @@ import axios from 'axios'
                                     {{ formatNumber(product.add_to_carts) }}
                                 </td>
                                 <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
+                                    {{ formatNumber(product.add_to_wishlist) }}
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
                                     {{ formatNumber(product.purchases) }}
                                 </td>
                                 <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
@@ -164,10 +180,16 @@ import axios from 'axios'
                                 <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong font-semibold">
                                     {{ formatCurrency(product.revenue) }}
                                 </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
+                                    {{ formatNumber(product.stock_alerts) }}
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
+                                    {{ product.stock === null ? '—' : formatNumber(product.stock) }}
+                                </td>
                             </tr>
 
                             <tr v-if="!activeProductRows.length">
-                                <td colspan="7" class="px-4 py-6 text-center nar-text-muted text-sm italic">
+                                <td colspan="10" class="px-4 py-6 text-center nar-text-muted text-sm italic">
                                     {{ t('No data available') }}
                                 </td>
                             </tr>
@@ -202,6 +224,7 @@ const loading        = ref(false)
 const error          = ref(null)
 const data           = ref(null)
 const activeProductTab = ref('top_viewed')
+const exporting      = ref(false)
 
 // ─── Product tab definitions ──────────────────────────────────────────────────
 
@@ -210,6 +233,7 @@ const productTabs = [
     { key: 'top_revenue',    label: t('Top Revenue') },
     { key: 'top_wishlisted', label: t('Top Wishlisted') },
     { key: 'low_performers', label: t('Low Performers') },
+    { key: 'awaited',        label: t('Most awaited in stock') },
 ]
 
 // ─── Derived ──────────────────────────────────────────────────────────────────
@@ -302,6 +326,25 @@ async function fetchData() {
     } finally {
         loading.value = false
     }
+}
+
+/** CSV cu toate produsele din perioada aleasă (vânzări, favorite, stoc, alerte), ca exportul intereselor. */
+async function exportCsv() {
+    exporting.value = true
+    try {
+        const r = await Nova.request().get('/nova-vendor/nova-ai-report/products/export', {
+            params: { date_from: props.dateRange.from, date_to: props.dateRange.to }, responseType: 'blob',
+        })
+        const url = URL.createObjectURL(r.data)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `produse-${props.dateRange.from}-${props.dateRange.to}.csv`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+    } catch (e) { /* ignorat: butonul rămâne disponibil */ }
+    exporting.value = false
 }
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────

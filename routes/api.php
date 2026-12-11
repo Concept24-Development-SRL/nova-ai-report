@@ -51,6 +51,8 @@ Route::middleware(EnsureKpiAvailable::class)->group(function () {
 
     Route::get('/products', [ProductsController::class, 'show']);
 
+    Route::get('/products/export', [ProductsController::class, 'export']);
+
     Route::get('/search', [SearchController::class, 'show']);
 
     Route::get('/funnels', [FunnelsController::class, 'show']);

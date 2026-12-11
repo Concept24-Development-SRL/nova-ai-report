@@ -49,7 +49,7 @@ class NovaReportRecipes
     {
         return implode("\n", [
             '- `sales_report` (CMS: *Raport Comenzi*, `admin/cms/resources/sales-reports`) — agregate `site_orders` pe zi/săptămână/lună (vânzări, comenzi, transport gratuit, statusuri-cheie).',
-            '- `product_sales_report` (CMS: *Raport Produse*, `admin/cms/resources/product-sales-reports`) — top produse după unități/valoare din `site_orders_items` + alerte stoc + wishlist.',
+            '- `product_sales_report` (fostul *Raport Produse* din CMS; pe produs, în Analist BI › Produse) — top produse după unități/valoare din `site_orders_items` + alerte stoc care așteaptă + favorite + stoc.',
             '- `product_history` (CMS: *Interacțiuni produse*, `admin/cms/resources/product-histories`) — interacțiuni utilizator (view / favorite / in_basket / in_order) din `site_products_history`.',
             '- `abandoned_carts` (CMS: *Coșuri abandonate*, `admin/cms/resources/abandoned-carts`) — `cart_storage` filtrat după regula CMS (id LIKE `%cart_items`, cart_data ne-gol, neactualizat de N ore).',
         ]);
@@ -109,8 +109,8 @@ SQL,
     private function productSalesReport(string $locale): array
     {
         return [
-            'cms_path'     => 'admin/cms/resources/product-sales-reports',
-            'description'  => 'Top produse după vânzări — agregate la nivel de variantă (`productitem_id`) + alerte stoc + wishlist + stoc curent. Reproduce ProductSalesReport::indexQuery.',
+            'cms_path'     => 'admin/cms/nova-ai-report',
+            'description'  => 'Top produse după vânzări — agregate la nivel de variantă (`productitem_id`) + alerte stoc care așteaptă + favorite + stoc curent. Fostul „Raport Produse” din CMS; în Analist BI › Produse cifrele sunt pe produs, din rollup-ul KPI (`kpi_daily_products`).',
             'source_table' => 'site_orders_items',
             'group_by'     => 'site_orders_items.productitem_id (variantă)',
             'metrics'      => [
@@ -119,7 +119,7 @@ SQL,
                 ['column' => 'unitati_medii_per_comanda', 'formula' => 'AVG(site_orders_items.quantity)'],
                 ['column' => 'valoare_comenzi', 'formula' => 'SUM(site_orders_items.subtotal_net)'],
                 ['column' => 'stoc_disponibil', 'formula' => 'site_products_items.quantity'],
-                ['column' => 'nr_alerte_stoc', 'formula' => '(SELECT COUNT(*) FROM site_products_items_stock_alerts WHERE product_item_id = site_products_items.id)'],
+                ['column' => 'nr_alerte_stoc', 'formula' => '(SELECT COUNT(*) FROM site_products_items_stock_alerts WHERE product_item_id = site_products_items.id AND deleted_at IS NULL)'],
                 ['column' => 'nr_wishlist', 'formula' => "(SELECT COUNT(*) FROM site_products_history WHERE action_type='favorite' AND product_item_id = site_products_items.id)"],
             ],
             'filters'     => ['site_orders.created_at BETWEEN :from AND :to', 'category_id', 'stock_status'],
@@ -132,7 +132,7 @@ SELECT
   SUM(oi.subtotal_net)                              AS valoare_comenzi,
   AVG(oi.quantity)                                  AS unitati_medii_per_comanda,
   pi.quantity                                       AS stoc_disponibil,
-  (SELECT COUNT(*) FROM site_products_items_stock_alerts sa WHERE sa.product_item_id = pi.id) AS nr_alerte_stoc,
+  (SELECT COUNT(*) FROM site_products_items_stock_alerts sa WHERE sa.product_item_id = pi.id AND sa.deleted_at IS NULL) AS nr_alerte_stoc,
   (SELECT COUNT(*) FROM site_products_history sh
      WHERE sh.action_type = 'favorite' AND sh.product_item_id = pi.id) AS nr_wishlist
 FROM site_orders_items oi

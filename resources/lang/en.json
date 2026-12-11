@@ -659,5 +659,11 @@
     "The preview could not be generated. Try again.": "The preview could not be generated. Try again.",
     "Recommendation Block Shown": "Recommendation Block Shown",
     "Personal Recommendations Served": "Personal Recommendations Served",
-    "Domain: recommendation": "Recommendations"
+    "Domain: recommendation": "Recommendations",
+    "Export CSV": "Export CSV",
+    "Favorites": "Favorites",
+    "Stock alerts": "Stock alerts",
+    "Stock": "Stock",
+    "Most awaited in stock": "Most awaited in stock",
+    "Favorites = additions in the selected period. Stock alerts = customers waiting now for the product to be back in stock. Stock = units in stock now, all variants. The export lists every product with activity in the period, with stock or with stock alerts.": "Favorites = additions in the selected period. Stock alerts = customers waiting now for the product to be back in stock. Stock = units in stock now, all variants. The export lists every product with activity in the period, with stock or with stock alerts."
 }
