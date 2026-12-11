@@ -86,117 +86,36 @@ import axios from 'axios'
                 </Card>
             </section>
 
-            <!-- Product tables (tab switcher) -->
-            <Card class="nar-panel">
-                <!-- Tab buttons -->
-                <div class="flex flex-wrap items-center gap-2 mb-5 border-b border-gray-200 dark:border-gray-700 pb-3">
-                    <button
-                        v-for="tab in productTabs"
-                        :key="tab.key"
-                        type="button"
-                        class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors focus:outline-none"
-                        :class="activeProductTab === tab.key
-                            ? 'bg-primary-500 text-white'
-                            : 'nar-ptab'"
-                        @click="activeProductTab = tab.key"
-                    >
-                        {{ tab.label }}
-                    </button>
-                    <button type="button" class="nar-ptab ml-auto px-3 py-1.5 rounded-md text-xs font-semibold" :disabled="exporting" @click="exportCsv">
-                        <i class="fas fa-file-arrow-down mr-1" aria-hidden="true"></i>{{ exporting ? t('Loading...') : t('Export CSV') }}
-                    </button>
-                </div>
-                <p class="nar-note mb-3">{{ t('Favorites = additions in the selected period. Stock alerts = customers waiting now for the product to be back in stock. Stock = units in stock now, all variants. The export lists every product with activity in the period, with stock or with stock alerts.') }}</p>
+            <!-- Clasamentele de produse: același DataTable ca tabelele de mai sus -->
+            <section>
+                <SectionHeading
+                    :title="t('Product rankings')"
+                    :note="t('Favorites = additions in the selected period. Stock alerts = customers waiting now for the product to be back in stock. Stock = units in stock now, all variants. The export lists every product with activity in the period, with stock or with stock alerts.')"
+                />
 
-                <!-- Table -->
-                <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                                <th class="text-left px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide w-16">
-                                    {{ t('ID') }}
-                                </th>
-                                <th class="text-left px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Product Name') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Views') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('ATC') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Favorites') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Purchases') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Conversion') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Revenue') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Stock alerts') }}
-                                </th>
-                                <th class="text-right px-4 py-2.5 font-semibold nar-text-strong text-xs uppercase tracking-wide">
-                                    {{ t('Stock') }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="(product, index) in activeProductRows"
-                                :key="product.product_id ?? index"
-                                class="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                            >
-                                <td class="px-4 py-2.5 nar-text-muted tabular-nums text-xs">
-                                    {{ product.product_id ?? '—' }}
-                                </td>
-                                <td class="px-4 py-2.5 font-medium max-w-xs truncate nar-text-strong">
-                                    <a
-                                        v-if="product.product_id"
-                                        :href="productUrl(product.product_id)"
-                                        class="nar-product-link"
-                                    >{{ product.product_name ?? `#${product.product_id}` }}</a>
-                                    <template v-else>—</template>
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
-                                    {{ formatNumber(product.views) }}
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
-                                    {{ formatNumber(product.add_to_carts) }}
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
-                                    {{ formatNumber(product.add_to_wishlist) }}
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
-                                    {{ formatNumber(product.purchases) }}
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
-                                    {{ conversion(product) }}
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong font-semibold">
-                                    {{ formatCurrency(product.revenue) }}
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
-                                    {{ formatNumber(product.stock_alerts) }}
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">
-                                    {{ product.stock === null ? '—' : formatNumber(product.stock) }}
-                                </td>
-                            </tr>
+                <Card class="nar-panel">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div class="nar-subtabs" style="margin: 0">
+                            <button
+                                v-for="tab in productTabs"
+                                :key="tab.key"
+                                type="button"
+                                class="nar-subtab"
+                                :class="{ 'is-active': activeProductTab === tab.key }"
+                                @click="activeProductTab = tab.key"
+                            >{{ tab.label }}</button>
+                        </div>
+                        <button type="button" class="nar-btn" :disabled="exporting" @click="exportCsv">
+                            {{ exporting ? t('Loading...') : t('Export CSV') }}
+                        </button>
+                    </div>
 
-                            <tr v-if="!activeProductRows.length">
-                                <td colspan="10" class="px-4 py-6 text-center nar-text-muted text-sm italic">
-                                    {{ t('No data available') }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </Card>
+                    <DataTable :columns="productColumns" :rows="activeProductRows" :empty="t('No data available')">
+                        <template #cell-product_name="{ row }"><a :href="productUrl(row.product_id)" class="nar-product-link">{{ row.product_name ?? `#${row.product_id}` }}</a></template>
+                        <template #cell-conversion="{ row }">{{ conversion(row) }}</template>
+                    </DataTable>
+                </Card>
+            </section>
         </template>
     </div>
 </template>
@@ -261,6 +180,17 @@ const listColumns = computed(() => [
     { key: 'click_rate', label: t('Click rate'), align: 'right', format: 'percent' },
     { key: 'avg_position', label: t('Avg. position'), align: 'right', format: 'number' },
 ])
+const productColumns = computed(() => [
+    { key: 'product_name', label: t('Product Name') },
+    { key: 'views', label: t('Views'), align: 'right', format: 'number' },
+    { key: 'add_to_carts', label: t('ATC'), align: 'right', format: 'number' },
+    { key: 'add_to_wishlist', label: t('Favorites'), align: 'right', format: 'number' },
+    { key: 'purchases', label: t('Purchases'), align: 'right', format: 'number' },
+    { key: 'conversion', label: t('Conversion'), align: 'right' },
+    { key: 'revenue', label: t('Revenue'), align: 'right', format: 'currency' },
+    { key: 'stock_alerts', label: t('Stock alerts'), align: 'right', format: 'number' },
+    { key: 'stock', label: t('Stock'), align: 'right', format: 'number' },
+])
 const listTypeColumns = computed(() => [
     { key: 'list', label: t('Type of list') },
     { key: 'impressions', label: t('Products seen'), align: 'right', format: 'number' },
@@ -277,14 +207,6 @@ const activeProductRows = computed(() => {
 })
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
-
-function formatNumber(value) {
-    return formatValue(value, 'number')
-}
-
-function formatCurrency(value) {
-    return formatValue(value, 'currency')
-}
 
 /** Purchases / views, shown only when the product has views. */
 function conversion(product) {

@@ -1064,6 +1064,10 @@
 .nar-live { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 12px; color: var(--isf-mut); }
 .nar-live__dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: var(--isf-good); animation: nar-pulse 2s ease-in-out infinite; }
 @keyframes nar-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+/* Buton de acțiune (ex. „Exportă CSV”), ca butonul de export al sferei interesului */
+.nar-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; border: 1px solid var(--isf-accent-line); background: var(--isf-accent-soft); color: var(--isf-strong); cursor: pointer; }
+.nar-btn:hover { border-color: var(--isf-accent); }
+.nar-btn:disabled { opacity: .6; cursor: default; }
 .nar-back { display: inline-flex; align-items: center; gap: 0.35rem; background: none; border: 0; padding: 0.25rem 0; min-height: 44px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--isf-link); }
 .nar-back:hover { text-decoration: underline; }
 .nar-back:disabled { opacity: 0.4; cursor: default; text-decoration: none; }
