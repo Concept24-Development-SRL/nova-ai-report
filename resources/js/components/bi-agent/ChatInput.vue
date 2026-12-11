@@ -52,17 +52,19 @@ import PromptPickerModal from './PromptPickerModal.vue'
 
 const props = defineProps({
     busy:            { type: Boolean, default: false },
+    initialText:     { type: String, default: '' },
     initialModel:    { type: String, default: '' },
     availableModels: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['send', 'stop'])
 
-const text       = ref('')
+const text       = ref(props.initialText ?? '')
 const modelId    = ref(props.initialModel)
 const ta         = ref(null)
 const showPicker = ref(false)
 
 watch(() => props.initialModel, (v) => { if (v) modelId.value = v })
+watch(() => props.initialText, (v) => { if (v) text.value = v })
 
 const groupedModels = computed(() => {
     const groups = {}

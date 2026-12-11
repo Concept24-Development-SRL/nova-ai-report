@@ -175,6 +175,7 @@
                             </div>
                             <ChatInput
                                 :key="currentTab.key"
+                                :initial-text="currentTab.draft"
                                 :busy="currentTab.streaming"
                                 :initial-model="currentTab.modelId"
                                 :available-models="availableModels"
@@ -199,17 +200,19 @@ import ChatInput from '../bi-agent/ChatInput.vue'
 import UsageTab from './UsageTab.vue'
 import PromptsTab from './PromptsTab.vue'
 import ExportBar from '../bi-agent/ExportBar.vue'
+import { pendingPrompt } from '../../utils/chatBridge.js'
 
 dayjs.locale('ro')
 
 const props = defineProps({
     dateRange: { type: Object, required: true },
+    initialSubTab: { type: String, default: 'chat' },
 })
 
 const API  = '/nova-vendor/nova-ai-report/bi-agent'
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content
 
-const subTab          = ref('chat')
+const subTab          = ref(props.initialSubTab)
 const conversations   = ref([])
 const loadingList     = ref(false)
 const availableModels = ref([])
@@ -707,5 +710,13 @@ watch(activeKey, () => {
 onMounted(async () => {
     await loadConfig()
     await loadConversations()
+
+    // O întrebare venită din pagina unui rol: tab nou de chat, cu textul completat, netrimis.
+    if (pendingPrompt.value) {
+        subTab.value = 'chat'
+        openNewTab()
+        currentTab.value.draft = pendingPrompt.value
+        pendingPrompt.value = null
+    }
 })
 </script>

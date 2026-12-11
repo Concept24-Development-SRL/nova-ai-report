@@ -31,14 +31,28 @@
             </div>
         </div>
 
-        <!-- Tab strip with icons -->
-        <div class="nar-tabs">
+        <!-- Cele trei vederi: Analytics (filele pe surse de date), Roluri (aceleași cifre pe rolurile echipei), Chat BI -->
+        <div class="nar-sections" role="tablist">
+            <button
+                v-for="item in sections"
+                :key="item.key"
+                type="button"
+                role="tab"
+                class="nar-section"
+                :class="{ 'is-active': section === item.key }"
+                :aria-selected="section === item.key"
+                @click="openSection(item.key)"
+            >{{ item.label }}</button>
+        </div>
+
+        <!-- Filele Analytics -->
+        <div v-if="section === 'analytics'" class="nar-tabs">
             <button
                 v-for="tab in tabs"
                 :key="tab.key"
                 class="nar-tab"
                 :class="{ 'is-active': activeTab === tab.key }"
-                @click="activeTab = tab.key"
+                @click="openTab(tab.key)"
             >
                 <span class="nar-tab__icon" v-html="tab.icon" />
                 <span>{{ t(tab.label) }}</span>
@@ -48,7 +62,29 @@
         <!-- Active tab content -->
         <div style="padding: 15px 0 0">
             <KpiTabFrame
-                v-if="frameMeta"
+                v-if="section === 'roles'"
+                eyebrow="Roluri"
+                :title="currentRole ? currentRole.name : 'Echipa, pe roluri'"
+                :subtitle="currentRole ? currentRole.headline + '. ' + currentRole.subline : 'Cifrele și rapoartele din Analytics, adunate pe rolurile din documentul „Funcționalități Agentice”. Fiecare rol arată de ce răspunde, ce urmărește și întrebările gata scrise pentru Chat BI.'"
+            >
+                <template v-if="currentRole" #filters>
+                    <DateRangePicker v-model="dateRange" />
+                </template>
+
+                <RolesTab
+                    :date-range="effectiveRange"
+                    :role-key="roleKey"
+                    :tab-labels="tabLabels"
+                    @open-role="openRole"
+                    @open-tab="openTab"
+                    @open-prompt="openPrompt"
+                />
+            </KpiTabFrame>
+
+            <BiAgentTab v-else-if="section === 'chat'" :date-range="effectiveRange" :initial-sub-tab="chatSubTab" />
+
+            <KpiTabFrame
+                v-else-if="frameMeta"
                 :eyebrow="frameMeta.eyebrow"
                 :title="frameMeta.title"
                 :subtitle="frameMeta.subtitle"
@@ -89,6 +125,9 @@ import RetentionTab from '../components/tabs/RetentionTab.vue'
 import InterestsTab from '../components/tabs/InterestsTab.vue'
 import RecommendationsTab from '../components/tabs/RecommendationsTab.vue'
 import BiAgentTab from '../components/tabs/BiAgentTab.vue'
+import RolesTab from '../components/tabs/RolesTab.vue'
+import { roleByKey } from '../utils/roles.js'
+import { pendingPrompt } from '../utils/chatBridge.js'
 
 const today = dayjs()
 const dateRange = ref({
@@ -101,7 +140,6 @@ const dateRange = ref({
 const KPI_TABS = new Set(['overview', 'realtime', 'sales', 'traffic', 'acquisition', 'pages', 'ux', 'events', 'products', 'search', 'funnels', 'interests', 'recommendations'])
 
 const allTabs = [
-    { key: 'bi-agent',  label: 'Chat BI',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
     { key: 'overview',  label: 'Overview',  icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>' },
     { key: 'realtime', label: 'Realtime', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>' },
     { key: 'sales',     label: 'Sales',     icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' },
@@ -120,12 +158,60 @@ const allTabs = [
 
 const hasKpiTables = ref(true)
 const tabs = computed(() => hasKpiTables.value ? allTabs : allTabs.filter(t => !KPI_TABS.has(t.key)))
+const tabLabels = computed(() => Object.fromEntries(allTabs.map(tab => [tab.key, t(tab.label)])))
 
-const initialTab = new URLSearchParams(window.location.search).get('tab')
-const activeTab = ref(allTabs.some(t => t.key === initialTab) ? initialTab : 'bi-agent')
+/*
+ * Trei vederi; fără tabelele KPI rămâne doar Chat BI. Linkurile vechi `?tab=<fila>` (alerte, cardul „Sfera interesului”,
+ * Atlas) deschid fila din Analytics; `?tab=bi-agent` și `?tab=prompts` deschid Chat BI; `?tab=roles&role=<cod>` un rol.
+ */
+const sections = computed(() => [
+    ...(hasKpiTables.value ? [{ key: 'analytics', label: 'Analytics' }, { key: 'roles', label: 'Roluri' }] : []),
+    { key: 'chat', label: t('Chat BI') },
+])
+
+const query = new URLSearchParams(window.location.search)
+const initialTab = query.get('tab')
+const section = ref(initialTab === 'roles' ? 'roles' : ['bi-agent', 'prompts'].includes(initialTab) ? 'chat' : 'analytics')
+const activeTab = ref(allTabs.some(t => t.key === initialTab) ? initialTab : 'overview')
+const roleKey = ref(roleByKey(query.get('role')) ? query.get('role') : null)
+const chatSubTab = ref(initialTab === 'prompts' ? 'prompts' : 'chat')
+const currentRole = computed(() => roleByKey(roleKey.value))
+
+/** Adresa urmărește vederea, ca un link copiat sau „Înapoi” să deschidă același loc. */
+function syncUrl() {
+    const params = new URLSearchParams(window.location.search)
+    params.set('tab', section.value === 'analytics' ? activeTab.value : section.value === 'roles' ? 'roles' : 'bi-agent')
+    section.value === 'roles' && roleKey.value ? params.set('role', roleKey.value) : params.delete('role')
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}`)
+}
+
+function openSection(key) {
+    section.value = key
+    if (key === 'chat') { chatSubTab.value = 'chat' }
+    syncUrl()
+}
+
+function openTab(key) {
+    section.value = 'analytics'
+    activeTab.value = key
+    syncUrl()
+}
+
+function openRole(key) {
+    section.value = 'roles'
+    roleKey.value = key
+    syncUrl()
+    window.scrollTo({ top: 0 })
+}
+
+/** Un raport din pagina rolului: Chat BI se deschide cu întrebarea completată, netrimisă. */
+function openPrompt(content) {
+    pendingPrompt.value = content
+    chatSubTab.value = 'chat'
+    openSection('chat')
+}
 
 const tabComponents = {
-    'bi-agent': BiAgentTab,
     overview: OverviewTab,
     realtime: RealtimeTab,
     pages: PagesTab,
@@ -181,9 +267,8 @@ const effectiveRange = computed(() => {
 })
 // Bara apare doar pe tab-urile unde segmentele chiar filtrează datele (owner: fără bară dezactivată pe rest).
 const showSegments = computed(() => scope.value !== 'none')
-watch(activeTab, (key) => { segment.tab = key }, { immediate: true })
-const showDateRange = computed(() => !['bi-agent', 'realtime', 'interests'].includes(activeTab.value))
-const activeTabLabel = computed(() => tabs.find(t => t.key === activeTab.value)?.label ?? '')
+watch([section, activeTab], () => { segment.tab = section.value === 'analytics' ? activeTab.value : section.value }, { immediate: true })
+const showDateRange = computed(() => !['realtime', 'interests'].includes(activeTab.value))
 
 // ─── OpenRouter credits ──────────────────────────────────────────────────────
 const credits = ref(null)
@@ -226,7 +311,10 @@ async function fetchConfig() {
     try {
         const r = await fetch('/nova-vendor/nova-ai-report/bi-agent/config')
         const j = await r.json()
-        if (j.has_kpi_tables === false) hasKpiTables.value = false
+        if (j.has_kpi_tables === false) {
+            hasKpiTables.value = false
+            section.value = 'chat'
+        }
     } catch (e) { /* silent */ }
 }
 
