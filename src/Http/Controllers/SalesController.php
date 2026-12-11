@@ -103,8 +103,9 @@ class SalesController extends Controller
                 COALESCE(SUM(reminder_sent_at IS NOT NULL AND recovered_at IS NOT NULL), 0) AS with_reminder_recovered,
                 COALESCE(SUM(user_id IS NOT NULL AND reminder_sent_at IS NULL), 0) AS without_reminder,
                 COALESCE(SUM(user_id IS NOT NULL AND reminder_sent_at IS NULL AND recovered_at IS NOT NULL), 0) AS without_reminder_recovered,
-                COALESCE(SUM(user_id IS NULL), 0) AS guest_count,
-                COALESCE(SUM(CASE WHEN user_id IS NULL THEN cart_value ELSE 0 END), 0) AS guest_value,
+                COALESCE(SUM(user_id IS NULL AND reminder_sent_at IS NULL), 0) AS guest_count,
+                COALESCE(SUM(CASE WHEN user_id IS NULL AND reminder_sent_at IS NULL THEN cart_value ELSE 0 END), 0) AS guest_value,
+                COALESCE(SUM(user_id IS NULL AND reminder_sent_at IS NULL AND recovered_at IS NOT NULL), 0) AS guest_recovered,
                 COALESCE(SUM(recovered_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) < 60), 0) AS rec_1h,
                 COALESCE(SUM(recovered_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) >= 60 AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) < 1440), 0) AS rec_24h,
                 COALESCE(SUM(recovered_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) >= 1440 AND TIMESTAMPDIFF(MINUTE, abandoned_at, recovered_at) < 4320), 0) AS rec_3d,
@@ -126,6 +127,7 @@ class SalesController extends Controller
             'with_reminder'    => ['abandoned' => $withReminder, 'recovered' => (int) $row->with_reminder_recovered, 'recovery_rate' => $rate((int) $row->with_reminder_recovered, $withReminder)],
             'without_reminder' => ['abandoned' => $without, 'recovered' => (int) $row->without_reminder_recovered, 'recovery_rate' => $rate((int) $row->without_reminder_recovered, $without)],
             'without_account'  => ['count' => (int) $row->guest_count, 'value' => round((float) $row->guest_value, 2)],
+            'no_account'       => ['abandoned' => (int) $row->guest_count, 'recovered' => (int) $row->guest_recovered, 'recovery_rate' => $rate((int) $row->guest_recovered, (int) $row->guest_count)],
             'recovery_time'    => ['under_1h' => (int) $row->rec_1h, 'under_24h' => (int) $row->rec_24h, 'under_3d' => (int) $row->rec_3d, 'over_3d' => (int) $row->rec_over],
         ];
     }

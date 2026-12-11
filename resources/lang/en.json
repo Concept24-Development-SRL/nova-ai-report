@@ -18,7 +18,6 @@
     "Recovered value": "Recovered value",
     "Recovery rate": "Recovery rate",
     "With and without a reminder email": "With and without a reminder email",
-    "Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.": "Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.",
     "The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.": "The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.",
     "No abandoned carts in this period.": "No abandoned carts in this period.",
     "Sent a reminder email": "Sent a reminder email",
@@ -689,7 +688,6 @@
     "after :n days": "after :n days",
     "of": "of",
     "Carts that cannot get a reminder": "Carts that cannot get a reminder",
-    "Carts of visitors without an account: the shop has no email address to remind them. Asking for the email earlier in checkout is the usual way to reach them.": "Carts of visitors without an account: the shop has no email address to remind them. Asking for the email earlier in checkout is the usual way to reach them.",
     "Carts without an account": "Carts without an account",
     "Their value": "Their value",
     "Time to recovery": "Time to recovery",
@@ -713,5 +711,9 @@
     "Clicked": "Clicked",
     "Orders after the email": "Orders after the email",
     "Order rate": "Order rate",
-    "product": "product"
+    "product": "product",
+    "All the carts of the period, in three rows that add up to the totals above: carts that got the reminder email, carts of customers with an account that did not get it, and carts of visitors without an account, whom the shop cannot email.": "All the carts of the period, in three rows that add up to the totals above: carts that got the reminder email, carts of customers with an account that did not get it, and carts of visitors without an account, whom the shop cannot email.",
+    "With an account, no reminder email": "With an account, no reminder email",
+    "Without an account (cannot get the email)": "Without an account (cannot get the email)",
+    "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.": "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them."
 }

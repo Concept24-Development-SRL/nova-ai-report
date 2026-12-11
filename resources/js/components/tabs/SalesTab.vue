@@ -45,7 +45,7 @@ import axios from 'axios'
                     <SectionHeading
                         level="group"
                         :title="t('With and without a reminder email')"
-                        :note="t('Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.')"
+                        :note="t('All the carts of the period, in three rows that add up to the totals above: carts that got the reminder email, carts of customers with an account that did not get it, and carts of visitors without an account, whom the shop cannot email.')"
                     />
                     <DataTable :columns="reminderColumns" :rows="reminderRows" :empty="t('No abandoned carts in this period.')" />
                     <p class="nar-note mt-3">{{ t("The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.") }}</p>
@@ -56,7 +56,7 @@ import axios from 'axios'
                         <SectionHeading
                             level="group"
                             :title="t('Carts that cannot get a reminder')"
-                            :note="t('Carts of visitors without an account: the shop has no email address to remind them. Asking for the email earlier in checkout is the usual way to reach them.')"
+                            :note="t('Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.')"
                         />
                         <div class="nar-tile-grid">
                             <KpiCard tile :label="t('Carts without an account')" :value="abandoned.current.without_account?.count ?? null" :previous="abandonedPrev('without_account', 'count')" format="number" icon="fas fa-user-slash" :inverse="true" />
@@ -206,7 +206,8 @@ const reminderRows = computed(() => {
 
     return [
         { group: t('Sent a reminder email'), ...current.with_reminder },
-        { group: t('No reminder email'), ...current.without_reminder },
+        { group: t('With an account, no reminder email'), ...current.without_reminder },
+        ...(current.no_account ? [{ group: t('Without an account (cannot get the email)'), ...current.no_account }] : []),
     ]
 })
 

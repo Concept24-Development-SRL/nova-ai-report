@@ -18,7 +18,6 @@
     "Recovered value": "Valoare recuperată",
     "Recovery rate": "Rata de recuperare",
     "With and without a reminder email": "Cu și fără mail de reamintire",
-    "Only carts of customers with an account, since only they can be sent the reminder email: whether the email was sent, and how many of those carts ended in an order. Visitors without an account are left out of this comparison.": "Doar coșurile clienților cu cont, pentru că doar ei pot primi mailul de reamintire: dacă mailul a plecat și câte dintre aceste coșuri s-au transformat în comandă. Vizitatorii fără cont nu intră în această comparație.",
     "The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.": "Mailul de reamintire pleacă acum doar abonaților la newsletter, deci cele două rânduri compară grupuri diferite de clienți: diferența dintre ele nu arată efectul mailului.",
     "No abandoned carts in this period.": "Niciun coș abandonat în această perioadă.",
     "Sent a reminder email": "Au primit mail de reamintire",
@@ -689,7 +688,6 @@
     "after :n days": "după :n zile",
     "of": "din",
     "Carts that cannot get a reminder": "Coșuri care nu pot primi reamintire",
-    "Carts of visitors without an account: the shop has no email address to remind them. Asking for the email earlier in checkout is the usual way to reach them.": "Coșurile vizitatorilor fără cont: magazinul nu are o adresă de email la care să le amintească. De obicei îi ajungi cerând emailul mai devreme în checkout.",
     "Carts without an account": "Coșuri fără cont",
     "Their value": "Valoarea lor",
     "Time to recovery": "Timpul până la recuperare",
@@ -713,5 +711,9 @@
     "Clicked": "Click",
     "Orders after the email": "Comenzi după mail",
     "Order rate": "Rata de comandă",
-    "product": "produs"
+    "product": "produs",
+    "All the carts of the period, in three rows that add up to the totals above: carts that got the reminder email, carts of customers with an account that did not get it, and carts of visitors without an account, whom the shop cannot email.": "Toate coșurile din perioadă, pe trei rânduri care adunate dau totalurile de sus: coșurile care au primit mailul de reamintire, coșurile clienților cu cont care nu l-au primit și coșurile vizitatorilor fără cont, cărora magazinul nu le poate scrie.",
+    "With an account, no reminder email": "Cu cont, fără mail de reamintire",
+    "Without an account (cannot get the email)": "Fără cont (nu pot primi mailul)",
+    "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.": "Coșurile vizitatorilor fără cont care n-au primit reamintire: magazinul nu are o adresă de email la care să le scrie. De obicei îi ajungi cerând emailul mai devreme în checkout."
 }

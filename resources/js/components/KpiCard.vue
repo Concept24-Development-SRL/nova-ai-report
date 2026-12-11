@@ -14,7 +14,7 @@
             <template v-if="computedDelta !== null">
                 <span class="nar-delta" :class="badgeClass">
                     <svg
-                        v-if="computedDelta !== 0"
+                        v-if="isGood !== null"
                         width="9"
                         height="9"
                         viewBox="0 0 10 10"
@@ -112,7 +112,8 @@ const isPositive = computed(() => computedDelta.value !== null && computedDelta.
 
 /** Whether the delta direction is "good" for this metric. */
 const isGood = computed(() => {
-    if (computedDelta.value === null) { return null }
+    // ponytail: sub 0,05% badge-ul arată „0,0%”: nici bun, nici rău
+    if (computedDelta.value === null || Math.abs(computedDelta.value) < 0.05) { return null }
 
     return props.inverse ? !isPositive.value : isPositive.value
 })
