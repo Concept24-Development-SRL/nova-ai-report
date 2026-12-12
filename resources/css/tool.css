@@ -1080,6 +1080,9 @@
 .nar-ptab:hover { background: var(--isf-hover); }
 .nar-product-link { color: var(--isf-link); text-decoration: none; }
 .nar-product-link:hover { text-decoration: underline; }
+/* Celulă pe mai multe rânduri: numele, apoi detaliile (id, cheie, email) mai mici. */
+.nar-stack { display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+.nar-stack__sub { font-size: 12px; }
 
 /* Realtime + Pages tabs */
 .nar-live { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 12px; color: var(--isf-mut); }

@@ -102,17 +102,23 @@ import axios from 'axios'
 
                 <!-- Șase coloane: pe toată lățimea, una sub alta (pe jumătate de lățime ultima coloană ieșea din card). -->
                 <div class="space-y-6">
-                    <Card class="nar-panel">
-                        <p class="nar-card-title mb-4">{{ t('Most viewed content bands') }}</p>
-                        <DataTable :columns="bandColumns" :rows="behavior.bands_top" :empty="t('No band views in this period.')">
-                            <template #cell-block_id="{ row }"><a :href="bandUrl(row.block_id)" class="nar-product-link">#{{ row.block_id }}</a></template>
-                        </DataTable>
-                    </Card>
-                    <Card class="nar-panel">
-                        <p class="nar-card-title mb-1">{{ t('Seen but ignored bands') }}</p>
-                        <p class="nar-note mb-4">{{ t('Many views, low click rate (at least 5 views, under 2% clicks).') }}</p>
-                        <DataTable :columns="bandColumns" :rows="behavior.bands_ignored" :empty="t('No band views in this period.')">
-                            <template #cell-block_id="{ row }"><a :href="bandUrl(row.block_id)" class="nar-product-link">#{{ row.block_id }}</a></template>
+                    <Card v-for="list in bandLists" :key="list.title" class="nar-panel">
+                        <p class="nar-card-title" :class="list.note ? 'mb-1' : 'mb-4'">{{ list.title }}</p>
+                        <p v-if="list.note" class="nar-note mb-4">{{ list.note }}</p>
+                        <DataTable :columns="bandColumns" :rows="list.rows" :empty="t('No band views in this period.')">
+                            <template #cell-block_id="{ row }">
+                                <div class="nar-stack">
+                                    <a v-if="row.owner" :href="novaUrl(row.owner_url)" class="nar-product-link">{{ row.owner }}</a>
+                                    <span v-if="row.title" class="nar-text-strong">{{ row.title }}</span>
+                                    <a :href="novaUrl(`/resources/block-texts/${row.block_id}`)" class="nar-product-link nar-stack__sub">#{{ row.block_id }}</a>
+                                </div>
+                            </template>
+                            <template #cell-layout="{ row }">
+                                <div class="nar-stack">
+                                    <span v-if="row.layout_name">{{ row.layout_name }}</span>
+                                    <span class="nar-stack__sub nar-text-muted">{{ row.layout }}</span>
+                                </div>
+                            </template>
                         </DataTable>
                     </Card>
                 </div>
@@ -120,7 +126,15 @@ import axios from 'axios'
                 <div class="nar-grid-2">
                     <Card class="nar-panel">
                         <p class="nar-card-title mb-4">{{ t('Filters used') }}</p>
-                        <DataTable :columns="filterColumns" :rows="behavior.filters" :empty="t('No filters used in this period.')" />
+                        <DataTable :columns="filterColumns" :rows="behavior.filters" :empty="t('No filters used in this period.')">
+                            <template #cell-filter="{ row }">
+                                <div v-if="row.attribute" class="nar-stack">
+                                    <a :href="novaUrl(`/resources/attributes/${row.attribute.id}`)" class="nar-product-link">{{ row.attribute.name }}</a>
+                                    <span class="nar-stack__sub nar-text-muted">#{{ row.attribute.id }}</span>
+                                </div>
+                                <span v-else>{{ filterLabels[row.filter] || row.filter }}</span>
+                            </template>
+                        </DataTable>
                     </Card>
                     <Card class="nar-panel">
                         <p class="nar-card-title mb-1">{{ t('Pagination depth') }}</p>
@@ -240,11 +254,17 @@ const menuDeviceColumns = computed(() => [
     { key: 'visits', label: t('Visits'), align: 'right', format: 'number' },
 ])
 
-function bandUrl(id) {
-    const path = `/resources/block-texts/${id}`
-
+function novaUrl(path) {
     return typeof Nova !== 'undefined' && typeof Nova.url === 'function' ? Nova.url(path) : `/nova${path}`
 }
+
+const bandLists = computed(() => [
+    { title: t('Most viewed content bands'), rows: behavior.value?.bands_top },
+    { title: t('Seen but ignored bands'), note: t('Many views, low click rate (at least 5 views, under 2% clicks).'), rows: behavior.value?.bands_ignored },
+])
+
+/** Filtrele care nu sunt atribute (cheile din TracksKpiListing). */
+const filterLabels = computed(() => ({ brand: t('Brand'), price: t('Price'), in_stock: t('In stock'), in_promo: t('On sale'), is_new: t('New products') }))
 
 /** Top 10 events by occurrence count */
 const eventsData = computed(() => {

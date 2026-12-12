@@ -2,6 +2,8 @@
 
 namespace Concept24\NovaAiReport\Http\Controllers;
 
+use App\Modules\Blocktext\Models\BlockText;
+use App\Modules\Catalog\Models\Attribute;
 use App\Modules\Kpi\Aggregators\UxAggregator;
 use App\Modules\Kpi\Models\KpiDailyUx;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
@@ -13,6 +15,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Laravel\Nova\Nova;
 
 class UxController extends Controller
 {
@@ -210,8 +214,12 @@ class UxController extends Controller
                 'click_rate' => $r->views > 0 ? round($r->clicks / $r->views * 100, 2) : null,
             ]);
 
-        $topViewed = $bands->sortByDesc('views')->take(10)->values()->all();
-        $ignored   = $bands->where('views', '>=', 5)->where('click_rate', '<', 2)->sortBy([['click_rate', 'asc'], ['views', 'desc']])->take(10)->values()->all();
+        $topViewed = $bands->sortByDesc('views')->take(10)->values();
+        $ignored   = $bands->where('views', '>=', 5)->where('click_rate', '<', 2)->sortBy([['click_rate', 'asc'], ['views', 'desc']])->take(10)->values();
+        $details   = $this->bandDetails($topViewed->merge($ignored)->pluck('block_id')->unique()->all());
+        $describe  = fn (array $row): array => $row + ($details[$row['block_id']] ?? ['owner' => null, 'owner_url' => null, 'title' => null]) + ['layout_name' => $this->layoutName($row['layout'])];
+        $topViewed = $topViewed->map($describe)->all();
+        $ignored   = $ignored->map($describe)->all();
 
         $filters = $events('filter_used')
             ->whereNotNull('params')
@@ -223,6 +231,8 @@ class UxController extends Controller
             ->get()
             ->map(fn ($r) => ['filter' => $r->filter, 'uses' => (int) $r->uses, 'sessions' => (int) $r->sessions])
             ->all();
+        $attributes = $this->filterAttributes(array_column($filters, 'filter'));
+        $filters    = array_map(fn (array $row): array => $row + ['attribute' => $attributes[$row['filter']] ?? null], $filters);
 
         $maxPage = $events('pagination_click')
             ->whereNotNull('numeric_value')
@@ -247,6 +257,82 @@ class UxController extends Controller
             'pagination'    => $pagination,
             'menu'          => $this->menuNavigation($from, $to),
         ];
+    }
+
+    /**
+     * Unde e pusă banda (resursa CMS: eticheta ei + titlul înregistrării, cu linkul) și titlul benzii, dacă are.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{owner: ?string, owner_url: ?string, title: ?string}>
+     */
+    private function bandDetails(array $ids): array
+    {
+        return BlockText::query()->with(['translations', 'blocktextable'])->whereIn('id', $ids)->get()
+            ->mapWithKeys(function (BlockText $block): array {
+                $owner    = $block->blocktextable;
+                $resource = $owner ? Nova::resourceForModel($owner) : null;
+                $title    = trim(strip_tags((string) $block->title));
+
+                return [$block->id => [
+                    'owner'     => $resource ? $resource::singularLabel().' › '.(new $resource($owner))->title() : null,
+                    'owner_url' => $resource ? '/resources/'.$resource::uriKey().'/'.$owner->getKey() : null,
+                    'title'     => $title !== '' ? $title : null,
+                ]];
+            })
+            ->all();
+    }
+
+    /** Numele layoutului din traducerea aplicației („general_06 · Text stânga | Buton CTA” → „Text stânga | Buton CTA”). */
+    private function layoutName(?string $layout): ?string
+    {
+        if (! $layout) {
+            return null;
+        }
+
+        $label = (string) __($layout);
+
+        return match (true) {
+            str_contains($label, ' · ') => Str::after($label, ' · '),
+            $label !== $layout          => $label,
+            default                     => null,
+        };
+    }
+
+    /**
+     * Atributul din spatele unui filtru: `attr_{id}` (listarea Livewire) sau `filters.{slug}` (Algolia / Typesense).
+     * Brandul, prețul, stocul, promoția și noutățile nu sunt atribute.
+     *
+     * @param  list<string>  $keys
+     * @return array<string, array{id: int, name: string}>
+     */
+    private function filterAttributes(array $keys): array
+    {
+        $ids   = [];
+        $slugs = [];
+        foreach ($keys as $key) {
+            if (preg_match('/^attr_(\d+)$/', $key, $match)) {
+                $ids[$key] = (int) $match[1];
+            } elseif (str_starts_with($key, 'filters.')) {
+                $slugs[$key] = substr($key, 8);
+            }
+        }
+
+        if ($ids === [] && $slugs === []) {
+            return [];
+        }
+
+        $attributes = Attribute::query()->with('translations')->whereIn('id', $ids)->orWhereIn('slug', $slugs)->get();
+        $byId       = $attributes->keyBy('id');
+        $bySlug     = $attributes->keyBy('slug');
+        $found      = [];
+        foreach ($ids + $slugs as $key => $ref) {
+            $attribute = is_int($ref) ? $byId->get($ref) : $bySlug->get($ref);
+            if ($attribute) {
+                $found[$key] = ['id' => (int) $attribute->id, 'name' => (string) $attribute->name];
+            }
+        }
+
+        return $found;
     }
 
     /**

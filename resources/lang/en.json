@@ -351,7 +351,6 @@
     "Lifetime value per customer": "Lifetime value per customer",
     "Cumulative revenue per customer of the cohort, by months since the first order.": "Cumulative revenue per customer of the cohort, by months since the first order.",
     "Top customers by lifetime value": "Top customers by lifetime value",
-    "Only customer IDs are shown. Guest orders have no customer ID; they are identified by their first order.": "Only customer IDs are shown. Guest orders have no customer ID; they are identified by their first order.",
     "No orders yet.": "No orders yet.",
     "Guest": "Guest",
     "order": "order",
@@ -715,5 +714,11 @@
     "All the carts of the period, in three rows that add up to the totals above: carts that got the reminder email, carts of customers with an account that did not get it, and carts of visitors without an account, whom the shop cannot email.": "All the carts of the period, in three rows that add up to the totals above: carts that got the reminder email, carts of customers with an account that did not get it, and carts of visitors without an account, whom the shop cannot email.",
     "With an account, no reminder email": "With an account, no reminder email",
     "Without an account (cannot get the email)": "Without an account (cannot get the email)",
-    "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.": "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them."
+    "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.": "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.",
+    "Name and email are shown only to Super Admin; everyone else sees the customer ID. Guests have no account: the link opens their first order.": "Name and email are shown only to Super Admin; everyone else sees the customer ID. Guests have no account: the link opens their first order.",
+    "Brand": "Brand",
+    "Price": "Price",
+    "In stock": "In stock",
+    "On sale": "On sale",
+    "New products": "New products"
 }

@@ -50,7 +50,7 @@ class RetentionController extends Controller
             'compare'       => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
             'kpis'          => $kpis,
             'cohorts'       => $this->customerCohorts($to),
-            'top_customers' => $this->topCustomers($to),
+            'top_customers' => $this->withCustomerDetails($this->topCustomers($to), (bool) $request->user()?->hasAnyRole(['Super Admin'])),
         ]);
     }
 
@@ -207,7 +207,7 @@ class RetentionController extends Controller
     }
 
     /**
-     * Doar ID-uri: fără email/nume/telefon. Oaspeții n-au ID de client, deci se identifică prin prima lor comandă.
+     * ID-ul clientului (numele și emailul le adaugă `withCustomerDetails`). Oaspeții n-au ID de client, deci se identifică prin prima lor comandă.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -228,6 +228,40 @@ class RetentionController extends Controller
                 'last_order_at'  => substr((string) $row->last_order_at, 0, 10),
             ])
             ->all();
+    }
+
+    /**
+     * Numele și emailul clienților din clasament, doar pentru Super Admin (aceeași regulă ca lista coșurilor abandonate):
+     * clientul cu cont din profil (nume, prenume) și din cont (email); oaspetele din facturarea primei comenzi.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function withCustomerDetails(array $rows, bool $allowed): array
+    {
+        if (! $allowed || $rows === []) {
+            return array_map(fn (array $row): array => $row + ['customer' => null], $rows);
+        }
+
+        $userIds  = array_values(array_filter(array_column($rows, 'customer_id')));
+        $users    = DB::table('users')->whereIn('id', $userIds)->get(['id', 'name', 'email'])->keyBy('id');
+        $profiles = DB::table('users_profile')->whereIn('user_id', $userIds)->get(['user_id', 'first_name', 'last_name'])->keyBy('user_id');
+        $orders   = DB::table('site_orders as o')
+            ->leftJoin('site_orders_billing as b', 'b.order_id', '=', 'o.id')
+            ->whereIn('o.id', array_column($rows, 'first_order_id'))
+            ->get(['o.id', 'o.user_email', 'b.first_name', 'b.last_name'])
+            ->keyBy('id');
+
+        return array_map(function (array $row) use ($users, $profiles, $orders): array {
+            $user    = $row['customer_id'] ? $users->get($row['customer_id']) : null;
+            $person  = $row['customer_id'] ? $profiles->get($row['customer_id']) : $orders->get($row['first_order_id']);
+            $name    = trim(($person->last_name ?? '').' '.($person->first_name ?? ''));
+
+            return $row + ['customer' => [
+                'name'  => $name !== '' ? $name : ($user->name ?? null),
+                'email' => $user->email ?? $orders->get($row['first_order_id'])?->user_email,
+            ]];
+        }, $rows);
     }
 
     /* ──────────────────────────── B. vizitatori ──────────────────────────── */

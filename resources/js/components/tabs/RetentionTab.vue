@@ -37,11 +37,14 @@
 
             <Card class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Top customers by lifetime value') }}</p>
-                <p class="nar-note mb-4">{{ t('Only customer IDs are shown. Guest orders have no customer ID; they are identified by their first order.') }}</p>
+                <p class="nar-note mb-4">{{ t('Name and email are shown only to Super Admin; everyone else sees the customer ID. Guests have no account: the link opens their first order.') }}</p>
                 <DataTable :columns="topColumns" :rows="customers.top_customers" :empty="t('No orders yet.')">
                     <template #cell-customer_id="{ row }">
-                        <a v-if="row.customer_id" :href="novaUrl(`/resources/users/${row.customer_id}`)" class="nar-product-link">#{{ row.customer_id }}</a>
-                        <span v-else class="nar-text-muted">{{ t('Guest') }} · {{ t('order') }} #{{ row.first_order_id }}</span>
+                        <div class="nar-stack">
+                            <a v-if="row.customer?.name" :href="customerUrl(row)" class="nar-product-link">{{ row.customer.name }}</a>
+                            <span v-if="row.customer?.email" class="nar-stack__sub nar-text-muted">{{ row.customer.email }}</span>
+                            <a :href="customerUrl(row)" class="nar-product-link nar-stack__sub">{{ row.customer_id ? `#${row.customer_id}` : `${t('Guest')} · ${t('order')} #${row.first_order_id}` }}</a>
+                        </div>
                     </template>
                     <template #cell-lifetime_value="{ value }">{{ formatValue(value, 'currency') }}</template>
                 </DataTable>
@@ -133,6 +136,10 @@ const rateColumns = computed(() => [
     { key: 'returned', label: t('Came back'), align: 'right', format: 'number' },
     { key: 'rate', label: t('Rate'), align: 'right' },
 ])
+
+function customerUrl(row) {
+    return novaUrl(row.customer_id ? `/resources/users/${row.customer_id}` : `/resources/orders/${row.first_order_id}`)
+}
 
 function novaUrl(path) {
     return typeof Nova !== 'undefined' && typeof Nova.url === 'function' ? Nova.url(path) : `/nova${path}`

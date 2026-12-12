@@ -351,7 +351,6 @@
     "Lifetime value per customer": "Valoarea pe viață per client",
     "Cumulative revenue per customer of the cohort, by months since the first order.": "Venit cumulat per client al cohortei, pe luni de la prima comandă.",
     "Top customers by lifetime value": "Top clienți după valoarea pe viață",
-    "Only customer IDs are shown. Guest orders have no customer ID; they are identified by their first order.": "Se afișează doar ID-ul clientului. Comenzile fără cont n-au ID de client; se identifică prin prima lor comandă.",
     "No orders yet.": "Nicio comandă încă.",
     "Guest": "Oaspete",
     "order": "comanda",
@@ -715,5 +714,11 @@
     "All the carts of the period, in three rows that add up to the totals above: carts that got the reminder email, carts of customers with an account that did not get it, and carts of visitors without an account, whom the shop cannot email.": "Toate coșurile din perioadă, pe trei rânduri care adunate dau totalurile de sus: coșurile care au primit mailul de reamintire, coșurile clienților cu cont care nu l-au primit și coșurile vizitatorilor fără cont, cărora magazinul nu le poate scrie.",
     "With an account, no reminder email": "Cu cont, fără mail de reamintire",
     "Without an account (cannot get the email)": "Fără cont (nu pot primi mailul)",
-    "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.": "Coșurile vizitatorilor fără cont care n-au primit reamintire: magazinul nu are o adresă de email la care să le scrie. De obicei îi ajungi cerând emailul mai devreme în checkout."
+    "Carts of visitors without an account that got no reminder: the shop has no email address to write to them. Asking for the email earlier in checkout is the usual way to reach them.": "Coșurile vizitatorilor fără cont care n-au primit reamintire: magazinul nu are o adresă de email la care să le scrie. De obicei îi ajungi cerând emailul mai devreme în checkout.",
+    "Name and email are shown only to Super Admin; everyone else sees the customer ID. Guests have no account: the link opens their first order.": "Numele și emailul le vede doar Super Admin; ceilalți văd ID-ul clientului. Oaspeții n-au cont: linkul deschide prima lor comandă.",
+    "Brand": "Brand",
+    "Price": "Preț",
+    "In stock": "În stoc",
+    "On sale": "În promoție",
+    "New products": "Noutăți"
 }
