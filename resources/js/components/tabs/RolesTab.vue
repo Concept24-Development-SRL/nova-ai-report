@@ -1,30 +1,6 @@
 <template>
-    <!-- Lista rolurilor -->
-    <div v-if="!role" class="nar-roles">
-        <button
-            v-for="item in ROLES"
-            :key="item.key"
-            type="button"
-            class="nar-role-card"
-            @click="$emit('open-role', item.key)"
-        >
-            <span class="nar-role-card__eyebrow">{{ item.number }} · {{ item.eyebrow }}</span>
-            <span class="nar-role-card__name">{{ item.name }}</span>
-            <span class="nar-role-card__headline">{{ item.headline }}</span>
-            <span class="nar-role-card__sub">{{ item.subline }}</span>
-            <span class="nar-role-card__owns"><strong>Răspunde de:</strong> {{ item.owns }}</span>
-            <span class="nar-role-card__meta">{{ summary(item) }}</span>
-        </button>
-    </div>
-
-    <!-- Pagina unui rol -->
-    <div v-else class="nar-role">
-        <button type="button" class="nar-back" @click="$emit('open-role', null)">← Toate rolurile</button>
-
-        <header class="nar-role__head">
-            <span class="nar-role-card__eyebrow">{{ role.number }} · {{ role.eyebrow }}</span>
-            <p class="nar-role-card__owns"><strong>Răspunde de:</strong> {{ role.owns }}</p>
-        </header>
+    <div class="nar-role">
+        <p class="nar-role__owns"><strong>Răspunde de:</strong> {{ role.owns }}</p>
 
         <div v-if="role.main" class="nar-role__main">
             <KpiCard
@@ -55,10 +31,15 @@
             <ul class="nar-role__items">
                 <li v-for="item in visibleItems(duty)" :key="item.text" class="nar-role__item">
                     <span>{{ item.text }}</span>
-                    <button v-if="item.tab" type="button" class="nar-role__link" @click="$emit('open-tab', item.tab)">Vezi în Analytics › {{ tabLabel(item.tab) }}</button>
-                    <button v-else-if="item.prompt" type="button" class="nar-role__link" @click="$emit('open-prompt', promptByTitle[item.prompt].content)">Întreabă în Chat BI</button>
-                    <button v-else-if="item.role" type="button" class="nar-role__link" @click="$emit('open-role', item.role)">Vezi la {{ roleByKey(item.role)?.name }}</button>
-                    <a v-else-if="item.href" class="nar-role__link" :href="novaUrl(item.href)">Deschide în CMS</a>
+                    <span class="nar-role__actions">
+                        <template v-if="item.tab || item.prompt">
+                            <button type="button" class="nar-role__link" @click="$emit('open-prompt', item.prompt ? promptByTitle[item.prompt].content : item.text)">Întreabă în Chat BI</button>
+                            <button v-if="canAskAtlas" type="button" class="nar-role__link" @click="askAtlas(item.text)">Întreabă Atlas</button>
+                            <button v-if="item.tab" type="button" class="nar-role__link nar-role__link--quiet" @click="$emit('open-tab', item.tab)">Vezi în Analytics › {{ tabLabel(item.tab) }}</button>
+                        </template>
+                        <button v-else-if="item.role" type="button" class="nar-role__link" @click="$emit('open-role', item.role)">Vezi la {{ roleByKey(item.role)?.name }}</button>
+                        <a v-else-if="item.href" class="nar-role__link" :href="novaUrl(item.href)">Deschide în CMS</a>
+                    </span>
                 </li>
             </ul>
         </section>
@@ -82,7 +63,8 @@ import axios from 'axios'
 import { ref, computed, watch, onMounted } from 'vue'
 import KpiCard from '../KpiCard.vue'
 import SectionHeading from '../SectionHeading.vue'
-import { ROLES, roleByKey, cardValues } from '../../utils/roles.js'
+import { roleByKey, cardValues } from '../../utils/roles.js'
+import { hasAtlas, askAtlas } from '../interest/format.js'
 
 const props = defineProps({
     dateRange: { type: Object, default: null },
@@ -96,19 +78,14 @@ const prompts = ref([])
 const responses = ref({})
 const error = ref(false)
 
+/** „Întreabă Atlas” apare doar când asistentul CMS poate răspunde (pornit și permis utilizatorului). */
+const canAskAtlas = hasAtlas()
+
 const promptByTitle = computed(() => Object.fromEntries(prompts.value.map((prompt) => [prompt.title, prompt])))
-const promptsOf = (item) => prompts.value.filter((prompt) => item.categories.includes(prompt.category))
-const rolePrompts = computed(() => (role.value ? promptsOf(role.value) : []))
+const rolePrompts = computed(() => prompts.value.filter((prompt) => role.value?.categories.includes(prompt.category)))
 
 /** Un rând cu prompt apare doar dacă promptul e în galerie (poate fi șters sau redenumit de echipă). */
 const visibleItems = (duty) => duty.items.filter((item) => !item.prompt || promptByTitle.value[item.prompt])
-
-function summary(item) {
-    const figures = item.responsibilities.reduce((sum, duty) => sum + duty.cards.length, item.main ? 1 : 0)
-    const reports = promptsOf(item).length
-
-    return [figures ? `${figures} cifre` : null, reports ? `${reports} rapoarte` : null].filter(Boolean).join(' · ')
-}
 
 const tabLabel = (key) => props.tabLabels[key] ?? key
 const novaUrl = (path) => (typeof Nova !== 'undefined' && Nova.url ? Nova.url(path) : path)

@@ -59,15 +59,26 @@
             </button>
         </div>
 
+        <!-- Rolurile, ca filele Analytics -->
+        <div v-if="section === 'roles'" class="nar-tabs">
+            <button
+                v-for="item in ROLES"
+                :key="item.key"
+                class="nar-tab"
+                :class="{ 'is-active': roleKey === item.key }"
+                @click="openRole(item.key)"
+            >{{ item.name }}</button>
+        </div>
+
         <!-- Active tab content -->
         <div style="padding: 15px 0 0">
             <KpiTabFrame
                 v-if="section === 'roles'"
-                eyebrow="Roluri"
-                :title="currentRole ? currentRole.name : 'Echipa, pe roluri'"
-                :subtitle="currentRole ? currentRole.headline + '. ' + currentRole.subline : 'Cifrele și rapoartele din Analytics, adunate pe rolurile din documentul „Funcționalități Agentice”. Fiecare rol arată de ce răspunde, ce urmărește și întrebările gata scrise pentru Chat BI.'"
+                :eyebrow="`${currentRole.number} · ${currentRole.eyebrow}`"
+                :title="currentRole.headline"
+                :subtitle="currentRole.subline"
             >
-                <template v-if="currentRole" #filters>
+                <template #filters>
                     <DateRangePicker v-model="dateRange" />
                 </template>
 
@@ -126,7 +137,7 @@ import InterestsTab from '../components/tabs/InterestsTab.vue'
 import RecommendationsTab from '../components/tabs/RecommendationsTab.vue'
 import BiAgentTab from '../components/tabs/BiAgentTab.vue'
 import RolesTab from '../components/tabs/RolesTab.vue'
-import { roleByKey } from '../utils/roles.js'
+import { ROLES, roleByKey } from '../utils/roles.js'
 import { pendingPrompt } from '../utils/chatBridge.js'
 
 const today = dayjs()
@@ -173,7 +184,7 @@ const query = new URLSearchParams(window.location.search)
 const initialTab = query.get('tab')
 const section = ref(initialTab === 'roles' ? 'roles' : ['bi-agent', 'prompts'].includes(initialTab) ? 'chat' : 'analytics')
 const activeTab = ref(allTabs.some(t => t.key === initialTab) ? initialTab : 'overview')
-const roleKey = ref(roleByKey(query.get('role')) ? query.get('role') : null)
+const roleKey = ref(roleByKey(query.get('role')) ? query.get('role') : ROLES[0].key)
 const chatSubTab = ref(initialTab === 'prompts' ? 'prompts' : 'chat')
 const currentRole = computed(() => roleByKey(roleKey.value))
 
@@ -181,7 +192,7 @@ const currentRole = computed(() => roleByKey(roleKey.value))
 function syncUrl() {
     const params = new URLSearchParams(window.location.search)
     params.set('tab', section.value === 'analytics' ? activeTab.value : section.value === 'roles' ? 'roles' : 'bi-agent')
-    section.value === 'roles' && roleKey.value ? params.set('role', roleKey.value) : params.delete('role')
+    section.value === 'roles' ? params.set('role', roleKey.value) : params.delete('role')
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}`)
 }
 
