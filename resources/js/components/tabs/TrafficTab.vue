@@ -1,4 +1,3 @@
-import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
@@ -13,7 +12,7 @@ import axios from 'axios'
         <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="nar-kpi-grid">
+            <div v-if="show('kpis')" class="nar-kpi-grid">
                 <KpiCard
                     :label="t('Sessions')"
                     :value="kpi.sessions"
@@ -69,7 +68,7 @@ import axios from 'axios'
             </div>
 
             <!-- Sessions + Users trend -->
-            <Card class="nar-panel">
+            <Card v-if="show('trend')" class="nar-panel">
                 <p class="nar-card-title mb-4">
                     {{ t('Sessions & Users — Daily Trend') }}
                 </p>
@@ -85,7 +84,7 @@ import axios from 'axios'
             </Card>
 
             <!-- Bounce rate trend (best-effort: only shown when data is present) -->
-            <Card v-if="hasBounceRateSeries" class="nar-panel">
+            <Card v-if="hasBounceRateSeries && show('bounce')" class="nar-panel">
                 <p class="nar-card-title mb-4">
                     {{ t('Bounce Rate — Daily Trend') }}
                 </p>
@@ -98,7 +97,7 @@ import axios from 'axios'
             </Card>
 
             <!-- Breakdowns: Source + Medium -->
-            <div class="nar-grid-2">
+            <div v-if="show('sources')" class="nar-grid-2">
                 <Card class="nar-panel">
                     <p class="nar-card-title mb-4">
                     {{ t('Top Sources') }}
@@ -114,8 +113,8 @@ import axios from 'axios'
             </div>
 
             <!-- Technology and language -->
-            <template v-if="technology">
-                <h3 class="nar-section-title">{{ t('Technology and language') }}</h3>
+            <template v-if="technology && show('technology')">
+                <h3 v-if="!only" class="nar-section-title">{{ t('Technology and language') }}</h3>
                 <div class="nar-grid-2">
                     <Card v-for="block in technologyBlocks" :key="block.key" class="nar-panel">
                         <p class="nar-card-title mb-4">{{ block.title }}</p>
@@ -135,13 +134,17 @@ import { t } from '../../utils/i18n.js'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
 import DataTable from '../DataTable.vue'
+import { blockFilter, blockValues, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: {
         type: Object,
         required: true,
     },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -164,13 +167,18 @@ const prev = computed(() => {
 const series = computed(() => data.value?.series ?? [])
 const technology = computed(() => data.value?.technology ?? null)
 
-const technologyBlocks = computed(() => [
-    { key: 'browser', title: t('Browser'), label: t('Browser') },
-    { key: 'os', title: t('Operating system'), label: t('Operating system') },
-    { key: 'screen', title: t('Screen resolution'), label: t('Resolution') },
-    { key: 'language', title: t('Browser language'), label: t('Language') },
-    { key: 'site_locale', title: t('Site language'), label: t('Language') },
-])
+const technologyBlocks = computed(() => {
+    const blocks = [
+        { key: 'browser', title: t('Browser'), label: t('Browser') },
+        { key: 'os', title: t('Operating system'), label: t('Operating system') },
+        { key: 'screen', title: t('Screen resolution'), label: t('Resolution') },
+        { key: 'language', title: t('Browser language'), label: t('Language') },
+        { key: 'site_locale', title: t('Site language'), label: t('Language') },
+    ]
+    const wanted = blockValues(props, 'technology')
+
+    return wanted.length ? blocks.filter((block) => wanted.includes(block.key)) : blocks
+})
 
 const technologyColumns = (label) => [
     { key: 'value', label },
@@ -214,11 +222,7 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined'
-            ? Nova.request()
-            : axios
-
-        const response = await client.get('/nova-vendor/nova-ai-report/traffic', { params })
+        const response = await cachedGet('/nova-vendor/nova-ai-report/traffic', { params })
         data.value = response.data ?? {}
     } catch (e) {
         error.value = e?.response?.data?.message ?? e.message ?? t('Unknown error')

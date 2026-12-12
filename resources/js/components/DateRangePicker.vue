@@ -32,7 +32,7 @@
             />
         </div>
 
-        <div class="nar-drp__group">
+        <div v-if="compare" class="nar-drp__group">
             <label class="nar-k-chip" :class="{ 'is-on': compareEnabled }">
                 <input
                     type="checkbox"
@@ -89,6 +89,8 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    /** Fără comparație (fila Interese): sfera compară mereu cu perioada de dinainte, de aceeași lungime. */
+    compare: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['update:modelValue'])

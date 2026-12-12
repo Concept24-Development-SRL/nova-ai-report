@@ -1,4 +1,3 @@
-import axios from 'axios'
 <template>
     <div>
         <div v-if="loading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
@@ -9,7 +8,7 @@ import axios from 'axios'
 
         <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
-            <div class="nar-kpi-grid mb-6">
+            <div v-if="show('kpis')" class="nar-kpi-grid mb-6">
                 <KpiCard :label="t('Revenue')" :value="kpi('revenue')" :previous="prev('revenue')" format="currency" icon="fas fa-dollar-sign" />
                 <KpiCard :label="t('Orders')" :value="kpi('orders_count')" :previous="prev('orders_count')" format="number" icon="fas fa-shopping-cart" />
                 <KpiCard :label="t('Avg. Order Value')" :value="kpi('aov')" :previous="prev('aov')" format="currency" icon="fas fa-receipt" />
@@ -27,11 +26,12 @@ import axios from 'axios'
             <!-- Ascuns când tabelul kpi_abandoned_carts lipsește (API-ul întoarce null) -->
             <section v-if="abandoned" class="mb-6">
                 <SectionHeading
+                    v-if="show('carts')"
                     :title="t('Abandoned and recovered carts')"
                     :note="t('Not to be confused with the visit figures above (visits that added to cart without ordering): here the shop’s own carts are counted. A cart counts as abandoned once it has been left untouched past the shop’s abandoned-cart delay, and is counted once. It is recovered when the same customer, or the same visitor from the same cart, places an order within 30 days. A cart left again after being refilled counts as a new abandonment. Values are cart values; the recovery rate is recovered carts out of the carts abandoned in the period.')"
                 />
 
-                <Card class="nar-panel">
+                <Card v-if="show('carts')" class="nar-panel">
                     <div class="nar-tile-grid">
                         <KpiCard tile :label="t('Abandoned carts')" :value="abandoned.current.abandoned" :previous="abandonedPrev('abandoned')" format="number" icon="fas fa-cart-arrow-down" :inverse="true" />
                         <KpiCard tile :label="t('Abandoned value')" :value="abandoned.current.abandoned_value" :previous="abandonedPrev('abandoned_value')" format="currency" icon="fas fa-hand-holding-usd" :inverse="true" />
@@ -41,7 +41,7 @@ import axios from 'axios'
                     </div>
                 </Card>
 
-                <Card class="nar-panel">
+                <Card v-if="show('reminder')" class="nar-panel">
                     <SectionHeading
                         level="group"
                         :title="t('With and without a reminder email')"
@@ -51,8 +51,8 @@ import axios from 'axios'
                     <p class="nar-note mt-3">{{ t("The reminder email now goes only to newsletter subscribers, so the two rows compare different groups of customers: the difference between them doesn't show the effect of the email.") }}</p>
                 </Card>
 
-                <div class="nar-grid-2">
-                    <Card class="nar-panel">
+                <div v-if="show('no_reminder') || show('recovery_time')" class="nar-grid-2" :class="{ 'nar-grid-2--single': !(show('no_reminder') && show('recovery_time')) }">
+                    <Card v-if="show('no_reminder')" class="nar-panel">
                         <SectionHeading
                             level="group"
                             :title="t('Carts that cannot get a reminder')"
@@ -64,7 +64,7 @@ import axios from 'axios'
                         </div>
                     </Card>
 
-                    <Card class="nar-panel">
+                    <Card v-if="show('recovery_time')" class="nar-panel">
                         <SectionHeading
                             level="group"
                             :title="t('Time to recovery')"
@@ -74,7 +74,7 @@ import axios from 'axios'
                     </Card>
                 </div>
 
-                <Card v-if="automation" class="nar-panel">
+                <Card v-if="automation && show('automation')" class="nar-panel">
                     <SectionHeading
                         level="group"
                         :title="t('What the abandoned-cart automation brings')"
@@ -95,10 +95,10 @@ import axios from 'axios'
                     </p>
                 </Card>
 
-                <AbandonedCartsList :date-range="dateRange" />
+                <AbandonedCartsList v-if="show('carts_list')" :date-range="dateRange" />
             </section>
 
-            <Card class="nar-panel mb-6">
+            <Card v-if="show('trend')" class="nar-panel mb-6">
                 <h3 class="nar-card-title mb-4">{{ t('Daily Revenue & Orders') }}</h3>
                 <KpiTrendChart
                     :series="data.series ?? []"
@@ -111,7 +111,7 @@ import axios from 'axios'
                 />
             </Card>
 
-            <Card class="nar-panel">
+            <Card v-if="show('compare')" class="nar-panel">
                 <h3 class="nar-card-title mb-4">{{ t('Current vs. Previous Period') }}</h3>
                 <KpiComparisonTable :rows="comparisonRows" />
             </Card>
@@ -129,13 +129,17 @@ import DataTable from '../DataTable.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiComparisonTable from '../KpiComparisonTable.vue'
 import { t } from '../../utils/i18n.js'
+import { blockFilter, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: {
         type: Object,
         default: null,
     },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 const loading = ref(false)
 const error = ref(null)
@@ -252,8 +256,7 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-        const response = await client.get(`/nova-vendor/nova-ai-report/sales?${params}`)
+        const response = await cachedGet(`/nova-vendor/nova-ai-report/sales?${params}`)
         data.value = response.data ?? {}
     } catch (err) {
         error.value = err

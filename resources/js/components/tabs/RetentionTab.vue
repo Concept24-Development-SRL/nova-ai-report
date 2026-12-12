@@ -1,6 +1,7 @@
 <template>
     <div class="space-y-6">
         <SectionHeading
+            v-if="show('customers')"
             :title="t('Customers (from orders)')"
             :note="`${t('A customer is the account that placed the order, or the order email for guest orders. Cancelled and deleted orders are excluded.')} ${t('Repurchase rate: customers with 2 or more orders, out of all customers up to the end of the period.')}`"
         />
@@ -14,7 +15,7 @@
         </div>
 
         <template v-else-if="customers">
-            <div class="nar-kpi-grid">
+            <div v-if="show('customers')" class="nar-kpi-grid">
                 <KpiCard :label="t('New customers')" :value="kpi.new_customers" :previous="prev.new_customers" icon="fas fa-user-plus" />
                 <KpiCard :label="t('Returning customers')" :value="kpi.returning_customers" :previous="prev.returning_customers" icon="fas fa-user-check" />
                 <KpiCard :label="t('Revenue from new customers')" :value="kpi.new_customers_revenue" :previous="prev.new_customers_revenue" format="currency" icon="fas fa-coins" />
@@ -23,19 +24,19 @@
                 <KpiCard :label="t('Median days to 2nd order')" :value="kpi.median_days_to_second_order" :previous="prev.median_days_to_second_order" icon="fas fa-hourglass-half" />
             </div>
 
-            <Card class="nar-panel">
+            <Card v-if="show('cohorts')" class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Monthly cohorts: customers who ordered again') }}</p>
                 <p class="nar-note mb-4">{{ t('Rows are the month of the first order; columns are months since then (month 0 = 100%). Each cell is the share of the cohort that ordered in that month.') }}</p>
                 <CohortTable :cohorts="customers.cohorts" :size-label="t('Customers')" size-key="customers" period-prefix="M" :periods="customers.cohorts.months" />
             </Card>
 
-            <Card class="nar-panel">
+            <Card v-if="show('ltv')" class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Lifetime value per customer') }}</p>
                 <p class="nar-note mb-4">{{ t('Cumulative revenue per customer of the cohort, by months since the first order.') }}</p>
                 <CohortTable :cohorts="customers.cohorts" :size-label="t('Customers')" size-key="customers" period-prefix="M" :periods="customers.cohorts.months" value-key="ltv" format="currency" />
             </Card>
 
-            <Card class="nar-panel">
+            <Card v-if="show('top')" class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Top customers by lifetime value') }}</p>
                 <p class="nar-note mb-4">{{ t('Name and email are shown only to Super Admin; everyone else sees the customer ID. Guests have no account: the link opens their first order.') }}</p>
                 <DataTable :columns="topColumns" :rows="customers.top_customers" :empty="t('No orders yet.')">
@@ -51,7 +52,7 @@
             </Card>
         </template>
 
-        <h2 class="nar-section-title">{{ t('Visitors (from sessions)') }}</h2>
+        <h2 v-if="show('visitors')" class="nar-section-title">{{ t('Visitors (from sessions)') }}</h2>
 
         <div v-if="visitorsLoading" class="nar-text-muted py-8 text-center text-sm">{{ t('Loading...') }}</div>
 
@@ -99,17 +100,20 @@
 import KpiUnavailable from '../KpiUnavailable.vue'
 import { isActive } from '../../utils/segment.js'
 import { ref, computed, watch, onMounted, h } from 'vue'
-import axios from 'axios'
 import KpiCard from '../KpiCard.vue'
 import SectionHeading from '../SectionHeading.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import DataTable from '../DataTable.vue'
 import { formatValue } from '../../utils/format.js'
 import { t } from '../../utils/i18n.js'
+import { blockFilter, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: { type: Object, required: true },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 const loading = ref(false)
 const error = ref(null)
@@ -201,8 +205,7 @@ async function load(url, loadingRef, errorRef, target) {
     }
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-        const response = await client.get(url, { params })
+        const response = await cachedGet(url, { params })
         target.value = response.data ?? {}
     } catch (e) {
         errorRef.value = e?.response?.data?.message ?? e.message ?? t('Unknown error')
@@ -215,8 +218,13 @@ async function load(url, loadingRef, errorRef, target) {
 function fetchData() {
     if (!props.dateRange?.from) { return }
 
-    load('/nova-vendor/nova-ai-report/retention/customers', loading, error, customers)
-    load('/nova-vendor/nova-ai-report/retention/visitors', visitorsLoading, visitorsError, visitors)
+    if (show('customers') || show('cohorts') || show('ltv') || show('top')) {
+        load('/nova-vendor/nova-ai-report/retention/customers', loading, error, customers)
+    }
+    // Vizitatorii se calculează din toate sesiunile (greu): doar când blocul lor se vede.
+    if (show('visitors')) {
+        load('/nova-vendor/nova-ai-report/retention/visitors', visitorsLoading, visitorsError, visitors)
+    }
 }
 
 onMounted(fetchData)

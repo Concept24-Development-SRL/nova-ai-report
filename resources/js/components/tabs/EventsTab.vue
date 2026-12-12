@@ -49,17 +49,17 @@
 
         <!-- Lista evenimentelor -->
         <template v-else-if="data">
-            <div class="nar-kpi-grid">
+            <div v-if="show('kpis')" class="nar-kpi-grid">
                 <KpiCard :label="t('Total Events')" :value="kpi.total_events" :previous="prev.total_events" icon="fas fa-bolt" />
                 <KpiCard :label="t('Event types')" :value="kpi.event_types" :previous="prev.event_types" icon="fas fa-list" />
             </div>
 
-            <Card class="nar-panel">
+            <Card v-if="show('event')" class="nar-panel">
                 <SectionHeading level="group" :title="t('Events per day')" />
                 <KpiTrendChart :series="data.series" :metrics="plotMetrics" type="line" :height="260" />
             </Card>
 
-            <Card class="nar-panel">
+            <Card v-if="show('event')" class="nar-panel">
                 <SectionHeading level="group" :title="t('All events')" :note="`${t('Tick up to 10 events to compare them in the chart above; click a name for details.')}${data.users_available === false ? ' ' + t('Users and per-user figures are available for periods of up to 3 months.') : ''}`" />
 
                 <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
@@ -71,7 +71,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="row in data.events" :key="row.event_name" class="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer" @click="openDetail(row.event_name)">
+                            <tr v-for="row in eventRows" :key="row.event_name" class="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer" @click="openDetail(row.event_name)">
                                 <td class="px-3 py-2.5" @click.stop>
                                     <input type="checkbox" :checked="selected.includes(row.event_name)" :aria-label="t('Plot row')" @change="togglePlot(row.event_name)">
                                 </td>
@@ -88,7 +88,7 @@
                                 <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">{{ row.users === null ? '—' : formatValue(row.users, 'number') }}</td>
                                 <td class="px-4 py-2.5 text-right tabular-nums nar-text-strong">{{ row.per_user === null ? '—' : formatValue(row.per_user, 'number') }}</td>
                             </tr>
-                            <tr v-if="!data.events.length">
+                            <tr v-if="!eventRows.length">
                                 <td :colspan="columns.length + 1" class="px-4 py-6 text-center text-xs nar-text-muted">{{ t('No data in this period.') }}</td>
                             </tr>
                         </tbody>
@@ -100,7 +100,6 @@
 </template>
 
 <script setup>
-import axios from 'axios'
 import { ref, computed, watch, onMounted } from 'vue'
 import KpiUnavailable from '../KpiUnavailable.vue'
 import SectionHeading from '../SectionHeading.vue'
@@ -110,10 +109,16 @@ import DataTable from '../DataTable.vue'
 import { t } from '../../utils/i18n.js'
 import { labelEvent, labelDomain, labelPageType } from '../../utils/labels'
 import { formatValue, formatDelta } from '../../utils/format.js'
+import { blockFilter, blockValues, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: { type: Object, required: true },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
+/** În Roluri, doar evenimentele cerute („event:voucher_applied”), în tabel și în grafic. */
+const wantedEvents = blockValues(props, 'event')
 
 const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6']
 
@@ -122,8 +127,10 @@ const error = ref(null)
 const data = ref(null)
 const detail = ref(null)
 const selectedEvent = ref(null)
-const selected = ref([])
-const customPlot = ref(false)
+const selected = ref(wantedEvents)
+const customPlot = ref(wantedEvents.length > 0)
+
+const eventRows = computed(() => (wantedEvents.length ? (data.value?.events ?? []).filter((row) => wantedEvents.includes(row.event_name)) : data.value?.events ?? []))
 
 const kpi = computed(() => Object.fromEntries(Object.entries(data.value?.kpis ?? {}).map(([k, v]) => [k, v?.current ?? 0])))
 const prev = computed(() => {
@@ -155,8 +162,9 @@ const productColumns = computed(() => [
 ])
 const pageTypeRows = computed(() => (detail.value?.page_types ?? []).map((row) => ({ ...row, label: row.page_type === '(unknown)' ? t('Unknown') : labelPageType(row.page_type) })))
 
+/** În Roluri, fără linia „Total”: ar turti evenimentele cerute la zero. */
 const plotMetrics = computed(() => [
-    { key: 'total', label: t('Total'), color: '#6b7280' },
+    ...(wantedEvents.length ? [] : [{ key: 'total', label: t('Total'), color: '#6b7280' }]),
     ...(data.value?.plot ?? []).map((line, i) => ({ key: line.key, label: labelEvent(line.event_name), color: PALETTE[i % PALETTE.length] })),
 ])
 
@@ -188,8 +196,7 @@ function rangeParams() {
 }
 
 async function request(path, params) {
-    const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-    const response = await client.get(`/nova-vendor/nova-ai-report/${path}`, { params })
+    const response = await cachedGet(`/nova-vendor/nova-ai-report/${path}`, { params })
 
     return response.data ?? {}
 }

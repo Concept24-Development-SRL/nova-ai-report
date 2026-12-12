@@ -43,11 +43,14 @@ export function sparkPath(arr, w, h, area = false) {
     return area ? `${d} L${w} ${h} L0 ${h} Z` : d
 }
 
+/** Perioada din cerere: cea aleasă sus în Analist BI (`from`/`to`) sau, pe cardul de pe tablou, ultimele 7 / 30 / 90 de zile. */
+export const periodParams = params => (params.from ? { date_from: params.from, date_to: params.to } : { days: params.days })
+
 /** Cere o secțiune de detaliu (încărcată la cerere); întoarce `data` sau null la eroare / indisponibil. */
 export async function fetchDetail(section, params, node = null) {
     try {
         const r = await Nova.request().get('/nova-vendor/nova-ai-report/kpi/interests/detail', {
-            params: { section, days: params.days, device: params.device, visitor: params.visitor, ...(node ? { node } : {}) },
+            params: { section, ...periodParams(params), device: params.device, visitor: params.visitor, ...(node ? { node } : {}) },
         })
         return r.data?.available === false ? null : r.data
     } catch (e) {

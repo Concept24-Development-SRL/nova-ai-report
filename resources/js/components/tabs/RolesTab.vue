@@ -28,15 +28,24 @@
                 />
             </div>
 
-            <ul class="nar-role__items">
-                <li v-for="item in visibleItems(duty)" :key="item.text" class="nar-role__item">
+            <!-- Rândurile cu date: întrebarea, butoanele, apoi blocurile filei din Analytics (aceleași componente). -->
+            <article v-for="item in dataItems(duty)" :key="item.text" class="nar-role__block">
+                <header class="nar-role__block-head">
+                    <h3 class="nar-role__question">{{ item.text }}</h3>
+                    <AskActions :chat="chatText(item)" :atlas="item.text" @open-prompt="$emit('open-prompt', $event)" />
+                </header>
+                <template v-if="dateRange?.from">
+                    <InterestSphere v-if="item.tab === 'interests'" compact :date-range="dateRange" />
+                    <component :is="BLOCK_TABS[item.tab]" v-else :date-range="dateRange" :only="item.show" v-bind="item.page ? { page: item.page } : {}" />
+                </template>
+            </article>
+
+            <!-- Întrebările fără bloc, la finalul secțiunii. -->
+            <ul v-if="askItems(duty).length" class="nar-role__items">
+                <li v-for="item in askItems(duty)" :key="item.text" class="nar-role__item">
                     <span>{{ item.text }}</span>
                     <span class="nar-role__actions">
-                        <template v-if="item.tab || item.prompt">
-                            <button type="button" class="nar-role__link" @click="$emit('open-prompt', item.prompt ? promptByTitle[item.prompt].content : item.text)">Întreabă în Chat BI</button>
-                            <button v-if="canAskAtlas" type="button" class="nar-role__link" @click="askAtlas(item.text)">Întreabă Atlas</button>
-                            <button v-if="item.tab" type="button" class="nar-role__link nar-role__link--quiet" @click="$emit('open-tab', item.tab)">Vezi în Analytics › {{ tabLabel(item.tab) }}</button>
-                        </template>
+                        <AskActions v-if="item.prompt" :chat="chatText(item)" :atlas="item.text" @open-prompt="$emit('open-prompt', $event)" />
                         <button v-else-if="item.role" type="button" class="nar-role__link" @click="$emit('open-role', item.role)">Vezi la {{ roleByKey(item.role)?.name }}</button>
                         <a v-else-if="item.href" class="nar-role__link" :href="novaUrl(item.href)">Deschide în CMS</a>
                     </span>
@@ -49,7 +58,7 @@
             <ul class="nar-role__items">
                 <li v-for="prompt in rolePrompts" :key="prompt.id" class="nar-role__item">
                     <span>{{ prompt.title }}</span>
-                    <button type="button" class="nar-role__link" @click="$emit('open-prompt', prompt.content)">Întreabă în Chat BI</button>
+                    <AskActions :chat="prompt.content" @open-prompt="$emit('open-prompt', $event)" />
                 </li>
             </ul>
         </section>
@@ -59,35 +68,59 @@
 </template>
 
 <script setup>
-import axios from 'axios'
 import { ref, computed, watch, onMounted } from 'vue'
 import KpiCard from '../KpiCard.vue'
 import SectionHeading from '../SectionHeading.vue'
 import { roleByKey, cardValues } from '../../utils/roles.js'
-import { hasAtlas, askAtlas } from '../interest/format.js'
+import AskActions from '../AskActions.vue'
+import InterestSphere from '../InterestSphere.vue'
+import { cachedGet } from '../../utils/blocks.js'
+import AcquisitionTab from './AcquisitionTab.vue'
+import EventsTab from './EventsTab.vue'
+import FunnelsTab from './FunnelsTab.vue'
+import PagesTab from './PagesTab.vue'
+import ProductsTab from './ProductsTab.vue'
+import RecommendationsTab from './RecommendationsTab.vue'
+import RetentionTab from './RetentionTab.vue'
+import SalesTab from './SalesTab.vue'
+import SearchTab from './SearchTab.vue'
+import TrafficTab from './TrafficTab.vue'
+import UxTab from './UxTab.vue'
+
+/** Filele din Analytics care pot arăta doar câteva blocuri pe un rând de rol (prop-ul `only`). */
+const BLOCK_TABS = {
+    acquisition: AcquisitionTab,
+    events: EventsTab,
+    funnels: FunnelsTab,
+    pages: PagesTab,
+    products: ProductsTab,
+    recommendations: RecommendationsTab,
+    retention: RetentionTab,
+    sales: SalesTab,
+    search: SearchTab,
+    traffic: TrafficTab,
+    ux: UxTab,
+}
 
 const props = defineProps({
     dateRange: { type: Object, default: null },
     roleKey: { type: String, default: null },
-    tabLabels: { type: Object, default: () => ({}) },
 })
-defineEmits(['open-role', 'open-tab', 'open-prompt'])
+defineEmits(['open-role', 'open-prompt'])
 
 const role = computed(() => roleByKey(props.roleKey))
 const prompts = ref([])
 const responses = ref({})
 const error = ref(false)
 
-/** „Întreabă Atlas” apare doar când asistentul CMS poate răspunde (pornit și permis utilizatorului). */
-const canAskAtlas = hasAtlas()
-
 const promptByTitle = computed(() => Object.fromEntries(prompts.value.map((prompt) => [prompt.title, prompt])))
 const rolePrompts = computed(() => prompts.value.filter((prompt) => role.value?.categories.includes(prompt.category)))
 
-/** Un rând cu prompt apare doar dacă promptul e în galerie (poate fi șters sau redenumit de echipă). */
-const visibleItems = (duty) => duty.items.filter((item) => !item.prompt || promptByTitle.value[item.prompt])
-
-const tabLabel = (key) => props.tabLabels[key] ?? key
+const dataItems = (duty) => duty.items.filter((item) => item.tab)
+/** O întrebare cu prompt apare doar dacă promptul e în galerie (poate fi șters sau redenumit de echipă). */
+const askItems = (duty) => duty.items.filter((item) => !item.tab && (!item.prompt || promptByTitle.value[item.prompt]))
+/** Chat BI primește promptul din galerie când există, altfel textul rândului. */
+const chatText = (item) => promptByTitle.value[item.prompt]?.content ?? item.text
 const novaUrl = (path) => (typeof Nova !== 'undefined' && Nova.url ? Nova.url(path) : path)
 
 const valueOf = (card) => cardValues(card, responses.value[card.ep] ?? {})
@@ -111,15 +144,9 @@ async function loadFigures() {
 
     const cards = [role.value.main, ...role.value.responsibilities.flatMap((duty) => duty.cards)].filter(Boolean)
     const endpoints = [...new Set(cards.map((card) => card.ep))]
-    const params = new URLSearchParams({ date_from: props.dateRange.from, date_to: props.dateRange.to })
-
-    if (props.dateRange.compareFrom) {
-        params.append('compare_from', props.dateRange.compareFrom)
-        params.append('compare_to', props.dateRange.compareTo)
-    }
-
-    const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-    const results = await Promise.allSettled(endpoints.map((ep) => client.get(`/nova-vendor/nova-ai-report/${ep}?${params}`)))
+    const params = { date_from: props.dateRange.from, date_to: props.dateRange.to, compare_from: props.dateRange.compareFrom, compare_to: props.dateRange.compareTo }
+    // Același cache ca blocurile de pe rânduri: un endpoint se cere o singură dată pe pagină.
+    const results = await Promise.allSettled(endpoints.map((ep) => cachedGet(`/nova-vendor/nova-ai-report/${ep}`, { params })))
 
     error.value = results.some((result) => result.status === 'rejected')
     responses.value = Object.fromEntries(endpoints.map((ep, index) => [ep, results[index].value?.data ?? {}]))

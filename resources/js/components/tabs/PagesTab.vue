@@ -10,13 +10,13 @@
 
         <!-- Detaliul unei pagini -->
         <template v-else-if="selectedPage && detail">
-            <div>
+            <div v-if="!page">
                 <button type="button" class="nar-back" @click="closeDetail">&larr; {{ t('All pages') }}</button>
                 <h3 class="nar-section-title" style="margin-bottom: 0.125rem">{{ detail.page.title || detail.page.page_url }}</h3>
                 <p class="nar-page-path">{{ detail.page.page_url }}</p>
             </div>
 
-            <div class="nar-kpi-grid">
+            <div v-if="show('kpis')" class="nar-kpi-grid">
                 <KpiCard :label="t('Page views')" :value="detail.page.views" :previous="null" icon="fas fa-eye" />
                 <KpiCard :label="t('Unique Sessions')" :value="detail.page.sessions" :previous="null" icon="fas fa-users" />
                 <KpiCard :label="t('Entrances')" :value="detail.page.entrances" :previous="null" icon="fas fa-sign-in-alt" />
@@ -25,7 +25,7 @@
                 <KpiCard :label="t('Conversion from page')" :value="detail.conversion.conversion_rate" :previous="null" format="percent" icon="fas fa-receipt" />
             </div>
 
-            <Card class="nar-panel">
+            <Card v-if="show('trend')" class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Page views — daily trend') }}</p>
                 <KpiTrendChart
                     :series="detail.series"
@@ -35,7 +35,7 @@
                 />
             </Card>
 
-            <div class="nar-grid-2">
+            <div v-if="show('scroll')" class="nar-grid-2">
                 <Card class="nar-panel">
                     <p class="nar-card-title mb-1">{{ t('Scroll depth') }}</p>
                     <p class="nar-note mb-4">{{ t('Share of page views whose visitor reached each scroll mark.') }}</p>
@@ -47,7 +47,7 @@
                 </Card>
             </div>
 
-            <Card class="nar-panel">
+            <Card v-if="show('bands')" class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Content bands on the page') }}</p>
                 <p class="nar-note mb-4">{{ t('In page order: how many visitors saw each band and how many clicked it.') }}</p>
                 <DataTable :columns="bandColumns" :rows="detail.bands" :empty="t('No band views in this period.')">
@@ -55,7 +55,7 @@
                 </DataTable>
             </Card>
 
-            <div class="nar-grid-2">
+            <div v-if="show('products')" class="nar-grid-2">
                 <Card class="nar-panel">
                     <p class="nar-card-title mb-4">{{ t('Most clicked products') }}</p>
                     <DataTable :columns="productColumns" :rows="detail.products" :empty="t('No product clicks in this period.')">
@@ -153,7 +153,6 @@
 </template>
 
 <script setup>
-import axios from 'axios'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import KpiUnavailable from '../KpiUnavailable.vue'
 import SectionHeading from '../SectionHeading.vue'
@@ -163,16 +162,22 @@ import DataTable from '../DataTable.vue'
 import { t } from '../../utils/i18n.js'
 import { labelEvent } from '../../utils/labels'
 import { formatValue } from '../../utils/format.js'
+import { blockFilter, cachedGet } from '../../utils/blocks.js'
 
+/** `page`: în Roluri, fila se deschide direct pe detaliul unei pagini („/” = prima pagină), fără lista paginilor. */
 const props = defineProps({
     dateRange: { type: Object, required: true },
+    only: { type: Array, default: null },
+    page: { type: String, default: null },
 })
+
+const show = blockFilter(props)
 
 const loading = ref(false)
 const error = ref(null)
 const data = ref(null)
 const detail = ref(null)
-const selectedPage = ref(null)
+const selectedPage = ref(props.page)
 
 const kpi = computed(() => Object.fromEntries(Object.entries(data.value?.kpis ?? {}).map(([k, v]) => [k, v?.current ?? 0])))
 const prev = computed(() => {
@@ -301,8 +306,7 @@ function rangeParams() {
 }
 
 async function request(path, params) {
-    const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-    const response = await client.get(`/nova-vendor/nova-ai-report/${path}`, { params })
+    const response = await cachedGet(`/nova-vendor/nova-ai-report/${path}`, { params })
 
     return response.data ?? {}
 }

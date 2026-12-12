@@ -85,18 +85,17 @@ final class InterestDetails
     /**
      * @return array<string, mixed>
      */
-    public static function section(string $section, int $days, string $device, string $visitor, ?string $node = null): array
+    public static function section(string $section, int $days, string $device, string $visitor, ?string $node = null, ?CarbonImmutable $to = null): array
     {
-        $days    = in_array($days, InterestTrends::DAYS, true) ? $days : 30;
-        $device  = in_array($device, InterestTrends::DEVICES, true) ? $device : 'all';
-        $visitor = in_array($visitor, InterestTrends::VISITORS, true) ? $visitor : 'all';
-        $node    = self::cleanNode($node);
+        [$days, $to] = InterestTrends::window($days, $to);
+        $device      = in_array($device, InterestTrends::DEVICES, true) ? $device : 'all';
+        $visitor     = in_array($visitor, InterestTrends::VISITORS, true) ? $visitor : 'all';
+        $node        = self::cleanNode($node);
 
         if (! in_array($section, self::SECTIONS, true) || ! KpiTables::interestsAvailable()) {
             return ['available' => false];
         }
 
-        $to  = CarbonImmutable::today()->subDay();
         $key = 'nova-ai-report:interest-details:'.md5(implode('|', [$section, $days, $device, $visitor, (string) $node, $to->toDateString(), app()->getLocale(), 'v3']));
 
         if (($cached = Cache::get($key)) !== null) {
@@ -179,7 +178,7 @@ final class InterestDetails
             return $result;
         }
 
-        Cache::put($key, $result, self::ttl($section));
+        Cache::put($key, $result, self::ttl($section, $to));
 
         return $result;
     }
@@ -193,12 +192,15 @@ final class InterestDetails
         return "COALESCE({$alias}.order_status_id, 0) NOT IN (SELECT id FROM site_orders_status WHERE slug IN ('".implode("','", self::CANCELLED_STATUS_SLUGS)."'))";
     }
 
-    /** Secțiunile care depind de stoc se țin 15 minute; restul (zile închise, cheia poartă data) până la sfârșitul zilei. */
+    /**
+     * Secțiunile care depind de stoc se țin 15 minute, la fel o perioadă care include ziua de azi (rollup-ul ei se reface din oră
+     * în oră); restul (zile închise, cheia poartă data) până la sfârșitul zilei.
+     */
     private const STOCK_SECTIONS = ['work', 'node', 'nodefull', 'products'];
 
-    private static function ttl(string $section): \DateTimeInterface
+    private static function ttl(string $section, CarbonImmutable $to): \DateTimeInterface
     {
-        if (in_array($section, self::STOCK_SECTIONS, true)) {
+        if (in_array($section, self::STOCK_SECTIONS, true) || $to->gte(CarbonImmutable::today())) {
             return now()->addMinutes((int) config('nova-ai-report.interests.cache_minutes', 15));
         }
 
@@ -210,9 +212,8 @@ final class InterestDetails
      *
      * @return list<array<string, mixed>>
      */
-    public static function exportRows(int $days, string $device, string $visitor): array
+    public static function exportRows(int $days, string $device, string $visitor, ?CarbonImmutable $to = null): array
     {
-        $days    = in_array($days, InterestTrends::DAYS, true) ? $days : 30;
         $device  = in_array($device, InterestTrends::DEVICES, true) ? $device : 'all';
         $visitor = in_array($visitor, InterestTrends::VISITORS, true) ? $visitor : 'all';
 
@@ -220,7 +221,7 @@ final class InterestDetails
             return [];
         }
 
-        return self::section('table', $days, $device, $visitor)['rows'] ?? [];
+        return self::section('table', $days, $device, $visitor, null, $to)['rows'] ?? [];
     }
 
     /** Cheia unui nod: `dimensiune:cheie`, doar dimensiunile cunoscute și caractere sigure. */
@@ -411,7 +412,7 @@ final class InterestDetails
         $paths = [];
 
         if ($dimension === 'category') {
-            foreach (self::section('paths', $days, $device, $visitor)['items'] ?? [] as $item) {
+            foreach (self::section('paths', $days, $device, $visitor, null, $to)['items'] ?? [] as $item) {
                 if ($item['id'] === $node) {
                     $paths = $item['next'];
                 }
@@ -429,7 +430,7 @@ final class InterestDetails
      */
     private static function work(int $days, string $device, string $visitor, CarbonImmutable $to): array
     {
-        $nodes = InterestTrends::overview($days, $device, $visitor)['nodes'];
+        $nodes = InterestTrends::overview($days, $device, $visitor, false, $to)['nodes'];
 
         if ($nodes === []) {
             return ['items' => []];
@@ -768,7 +769,7 @@ final class InterestDetails
             ->selectRaw("{$source} AS src, {$medium} AS med, ks.campaign AS campaign, COUNT(DISTINCT f.session_id) AS sessions")->get();
         $all    = (int) $base()->selectRaw('COUNT(DISTINCT f.session_id) AS n')->value('n');
 
-        $keys   = array_column(array_filter(InterestTrends::overview($days, $device, $visitor)['nodes'], fn (array $n): bool => $n['dimension'] === 'category'), 'key');
+        $keys   = array_column(array_filter(InterestTrends::overview($days, $device, $visitor, false, $to)['nodes'], fn (array $n): bool => $n['dimension'] === 'category'), 'key');
         $byNode = $keys === [] ? collect() : $base()->whereIn('f.dim_key', $keys)->groupByRaw("{$source}, {$medium}, ks.campaign, f.dim_key")
             ->selectRaw("{$source} AS src, {$medium} AS med, ks.campaign AS campaign, f.dim_key AS k, COUNT(DISTINCT f.session_id) AS sessions")->get();
         $labels = InterestTrends::labels('category', $keys);
@@ -832,7 +833,7 @@ final class InterestDetails
     private static function audience(int $days, string $device, string $visitor, CarbonImmutable $to): array
     {
         $period = self::period($days, $to);
-        $nodes  = array_slice(array_values(array_filter(InterestTrends::overview($days, 'all', 'all')['nodes'], fn (array $n): bool => $n['dimension'] === 'category')), 0, 10);
+        $nodes  = array_slice(array_values(array_filter(InterestTrends::overview($days, 'all', 'all', false, $to)['nodes'], fn (array $n): bool => $n['dimension'] === 'category')), 0, 10);
 
         if ($nodes === []) {
             return ['items' => []];
@@ -880,7 +881,7 @@ final class InterestDetails
     }
 
     /**
-     * Ziua săptămânii × ora: sesiunile cu interes (vizualizări, coș, dorințe, căutări) și comenzile; doar pentru 30 / 90 de zile.
+     * Ziua săptămânii × ora: sesiunile cu interes (vizualizări, coș, dorințe, căutări) și comenzile; doar pentru perioade de cel puțin 30 de zile.
      *
      * @return array<string, mixed>
      */
@@ -1116,7 +1117,7 @@ final class InterestDetails
     private static function priceBands(int $days, ?string $node, CarbonImmutable $to): array
     {
         $period  = self::period($days, $to);
-        $nodes   = array_values(array_filter(InterestTrends::overview($days, 'all', 'all')['nodes'], fn (array $n): bool => $n['dimension'] === 'category'));
+        $nodes   = array_values(array_filter(InterestTrends::overview($days, 'all', 'all', false, $to)['nodes'], fn (array $n): bool => $n['dimension'] === 'category'));
         $options = array_map(fn (array $n): array => ['id' => $n['id'], 'label' => $n['label']], $nodes);
 
         $chosen = $node !== null && str_starts_with($node, 'category:') ? $node : ($nodes[0]['id'] ?? null);
@@ -1201,7 +1202,7 @@ final class InterestDetails
             ->selectRaw('ks.region AS region, COUNT(DISTINCT f.session_id) AS sessions')->orderByDesc('sessions')->limit(40)->get();
         $withGeo = (int) $base()->whereNotNull('ks.region')->where('ks.region', '<>', '')->selectRaw('COUNT(DISTINCT f.session_id) AS n')->value('n');
 
-        $keys   = array_column(array_filter(InterestTrends::overview($days, $device, $visitor)['nodes'], fn (array $n): bool => $n['dimension'] === 'category'), 'key');
+        $keys   = array_column(array_filter(InterestTrends::overview($days, $device, $visitor, false, $to)['nodes'], fn (array $n): bool => $n['dimension'] === 'category'), 'key');
         $labels = InterestTrends::labels('category', $keys);
         $per    = $keys === [] || $known->isEmpty() ? collect() : $base()->whereIn('ks.region', $known->pluck('region'))->whereIn('f.dim_key', $keys)
             ->groupBy('ks.region', 'f.dim_key')->selectRaw('ks.region AS region, f.dim_key AS k, COUNT(DISTINCT f.session_id) AS sessions')->get()->groupBy('region');
@@ -1267,7 +1268,7 @@ final class InterestDetails
         }
 
         $total  = max(1, (int) $rows->sum('sessions'));
-        $keys   = array_column(array_slice(array_values(array_filter(InterestTrends::overview($days, $device, $visitor)['nodes'], fn (array $n): bool => $n['dimension'] === 'category')), 0, 5), 'key');
+        $keys   = array_column(array_slice(array_values(array_filter(InterestTrends::overview($days, $device, $visitor, false, $to)['nodes'], fn (array $n): bool => $n['dimension'] === 'category')), 0, 5), 'key');
         $labels = InterestTrends::labels('category', $keys);
         $per    = $keys === [] ? collect() : $base()->whereIn('f.dim_key', $keys)->groupByRaw("{$lang}, f.dim_key")
             ->selectRaw("{$lang} AS lang, f.dim_key AS k, COUNT(DISTINCT f.session_id) AS sessions")->get()->groupBy('k');
@@ -1300,7 +1301,7 @@ final class InterestDetails
     private static function signals(int $days, string $device, string $visitor, CarbonImmutable $to): array
     {
         $period   = self::period($days, $to);
-        $overview = InterestTrends::overview($days, $device, $visitor);
+        $overview = InterestTrends::overview($days, $device, $visitor, false, $to);
         $targets  = array_values(array_filter($overview['matrix'], fn (array $m): bool => $m['opportunity']));
 
         if ($targets === []) {

@@ -74,6 +74,7 @@ const EVENT_LABELS = {
 const FUNNEL_LABELS = {
     visit_to_purchase:     'Visit → Purchase',
     checkout:              'Cart → Purchase',
+    checkout_steps:        'Checkout, step by step',
     product_to_purchase:   'Product page → Purchase',
     search_to_purchase:    'Search → Purchase',
     category_to_cart:      'Category → Cart',
@@ -90,6 +91,14 @@ const STEP_LABELS = {
     shipping: 'Shipping',
     payment:  'Payment',
     review:   'Checkout review',
+    // Sections of the checkout Details page, top to bottom (funnel checkout_steps), then the Summary page
+    contact:          'Contact details',
+    shipping_address: 'Delivery address',
+    billing_address:  'Billing address',
+    shipping_method:  'Shipping method',
+    payment_method:   'Payment method',
+    terms:            'Terms and conditions',
+    summary:          'Order summary',
     // AI assistant funnel: opened, then a click on a product recommended in the chat
     assistant_opened: 'Assistant opened',
     assistant_click:  'AI Assistant Click',

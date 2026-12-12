@@ -558,6 +558,10 @@
     "Product page → Purchase": "Fișa de produs → Comandă",
     "Search → Purchase": "Căutare → Comandă",
     "Content bands → Cart": "Benzi de conținut → Coș",
+    "Checkout, step by step": "Finalizare comandă, pas cu pas",
+    "Contact details": "Date de contact",
+    "Shipping method": "Metodă de livrare",
+    "Order summary": "Sumar comandă",
     "New account": "Cont nou",
     "AI Assistant → Purchase": "Asistent AI → Comandă",
     "Assistant opened": "Asistent deschis",
@@ -720,5 +724,14 @@
     "Price": "Preț",
     "In stock": "În stoc",
     "On sale": "În promoție",
-    "New products": "Noutăți"
+    "New products": "Noutăți",
+    "The road to an order": "Drumul spre comandă",
+    "From any visit, and from a product page, to a placed order.": "De la orice vizită și de la fișa produsului până la comanda plasată.",
+    "How customers reach products": "Cum ajung clienții la produse",
+    "Each way of finding a product: the category list, search, content bands and the AI assistant, up to the cart or the order.": "Fiecare cale prin care se găsește un produs: lista categoriei, căutarea, benzile de conținut și asistentul AI, până la coș sau comandă.",
+    "Visitors who opened the registration form and created an account.": "Vizitatorii care au deschis formularul de înregistrare și și-au creat cont.",
+    "From the cart to the placed order: the whole road, then the order details page section by section.": "De la coș la comanda plasată: drumul întreg, apoi pagina cu detaliile comenzii, secțiune cu secțiune.",
+    "Other funnels": "Alte pâlnii",
+    "Placing the order": "Finalizarea comenzii",
+    "Creating an account": "Crearea contului"
 }

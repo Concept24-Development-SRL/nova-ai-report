@@ -68,10 +68,10 @@
             </template>
         </LazySection>
 
-        <LazySection title="Ziua săptămânii și ora" hint="Sesiuni cu interes pe zi și oră (doar la 30 sau 90 de zile). Culoarea mai intensă = mai multe sesiuni; atinge sau trece peste o celulă pentru cifre." section="heatmap" :params="params" :node="node">
+        <LazySection title="Ziua săptămânii și ora" hint="Sesiuni cu interes pe zi și oră (pentru perioade de cel puțin 30 de zile). Culoarea mai intensă = mai multe sesiuni; atinge sau trece peste o celulă pentru cifre." section="heatmap" :params="params" :node="node">
             <template #default="{ data }">
                 <template v-if="data">
-                    <p v-if="data.too_short" class="isf-small">Harta pe ore are sens de la 30 de zile: alege 30 sau 90 de zile.</p>
+                    <p v-if="data.too_short" class="isf-small">Harta pe ore are sens de la 30 de zile: alege o perioadă mai lungă.</p>
                     <p v-else-if="!data.cells.length" class="isf-small">Nicio sesiune cu interes în perioadă.</p>
                     <div v-else class="isf-heat" @mouseleave="heatTip = null">
                         <div class="isf-heat__hours" aria-hidden="true"><span v-for="h in 24" :key="h">{{ (h - 1) % 3 === 0 ? h - 1 : '' }}</span></div>

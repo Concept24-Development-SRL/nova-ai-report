@@ -141,7 +141,7 @@ const LazySection2 = defineComponent({
             state.value = r ? 'ok' : 'fail'
             emit('loaded', r)
         }
-        watch(() => [p.params.days, p.params.device, p.params.visitor], load, { immediate: true })
+        watch(() => [p.params.days, p.params.from, p.params.device, p.params.visitor], load, { immediate: true })
         return () => state.value === 'loading' && !data.value ? h('div', { class: 'isf-skel__line' })
             : (state.value === 'fail' ? h('p', { class: 'isf-small' }, 'Datele nu au putut fi încărcate acum.') : slots.default?.({ data: data.value }))
     },

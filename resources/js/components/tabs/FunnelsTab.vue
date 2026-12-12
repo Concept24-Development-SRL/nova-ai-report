@@ -1,4 +1,3 @@
-import axios from 'axios'
 <template>
     <div>
         <!-- Loading -->
@@ -12,26 +11,32 @@ import axios from 'axios'
         <!-- Empty state -->
         <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
-            <div v-if="funnels.length === 0" class="nar-text-muted py-12 text-center text-sm italic">
+            <div v-if="show('funnel') && funnels.length === 0" class="nar-text-muted py-12 text-center text-sm italic">
                 {{ t('No funnel data available for this period.') }}
             </div>
 
-            <!-- nar-grid-2: două pâlnii pe rând de la 768px (clasele lg: nu se compilează în pachet). -->
-            <div class="nar-grid-2">
-                <Card
-                    v-for="funnel in funnels"
-                    :key="funnel.funnel_name"
-                    class="nar-panel"
-                >
-                    <h3 class="nar-card-title mb-3">
-                        {{ labelFunnel(funnel.funnel_name) }}
-                    </h3>
-                    <KpiFunnelChart :steps="funnel.steps ?? []" :height="funnelHeight(funnel)" />
-                </Card>
-            </div>
+            <!-- Pe grupe, în ordinea drumului clientului; în Roluri (`only`), doar pâlniile cerute, fără titluri de grupă.
+                 nar-grid-2: două pâlnii pe rând de la 768px (clasele lg: nu se compilează în pachet). -->
+            <template v-if="show('funnel')">
+                <section v-for="group in groups" :key="group.key">
+                    <SectionHeading v-if="group.title" :title="t(group.title)" :note="t(group.note)" />
+                    <div class="nar-grid-2" :class="{ 'nar-grid-2--single': group.funnels.length === 1 }">
+                        <Card
+                            v-for="funnel in group.funnels"
+                            :key="funnel.funnel_name"
+                            class="nar-panel"
+                        >
+                            <h3 class="nar-card-title mb-3">
+                                {{ labelFunnel(funnel.funnel_name) }}
+                            </h3>
+                            <KpiFunnelChart :steps="funnel.steps ?? []" :height="funnelHeight(funnel)" />
+                        </Card>
+                    </div>
+                </section>
+            </template>
 
             <!-- Ascuns când nu există evenimente (API-ul întoarce null) -->
-            <section v-if="checkoutErrors" class="mt-6">
+            <section v-if="checkoutErrors && show('errors')">
                 <SectionHeading
                     :title="t('Where customers get stuck')"
                     :note="t('Why order attempts failed: the form field or step that was rejected and the reason, with the number of attempts and of visits affected. Only field names are recorded, never what the customer typed.')"
@@ -60,19 +65,53 @@ import SectionHeading from '../SectionHeading.vue'
 import DataTable from '../DataTable.vue'
 import { t } from '../../utils/i18n.js'
 import { labelFunnel } from '../../utils/labels'
+import { blockFilter, blockValues, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: {
         type: Object,
         default: null,
     },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 const loading = ref(false)
 const error = ref(null)
 const data = ref({})
 
-const funnels = computed(() => data.value?.funnels ?? [])
+/** În Roluri, doar pâlniile cerute („funnel:checkout”), în ordinea cerută. */
+const funnels = computed(() => {
+    const all = data.value?.funnels ?? []
+    const wanted = blockValues(props, 'funnel')
+
+    return wanted.length ? wanted.map((name) => all.find((funnel) => funnel.funnel_name === name)).filter(Boolean) : all
+})
+
+/**
+ * Grupele filei, pe drumul clientului: drumul spre comandă, cum ajung la produse, contul, finalizarea comenzii (urmată de
+ * „Unde se blochează clienții”). Ordinea din grupă e cea din config (`nova-ai-report.funnels.order`); o pâlnie pe care
+ * grupele nu o știu (adăugată de un magazin) intră la „Alte pâlnii”.
+ */
+const GROUPS = [
+    { key: 'road', title: 'The road to an order', note: 'From any visit, and from a product page, to a placed order.', funnels: ['visit_to_purchase', 'product_to_purchase'] },
+    { key: 'discovery', title: 'How customers reach products', note: 'Each way of finding a product: the category list, search, content bands and the AI assistant, up to the cart or the order.', funnels: ['category_to_cart', 'search_to_purchase', 'band_to_cart', 'assistant_to_purchase'] },
+    { key: 'account', title: 'Creating an account', note: 'Visitors who opened the registration form and created an account.', funnels: ['signup'] },
+    { key: 'checkout', title: 'Placing the order', note: 'From the cart to the placed order: the whole road, then the order details page section by section.', funnels: ['checkout', 'checkout_steps'] },
+]
+
+const groups = computed(() => {
+    if (props.only) {
+        return [{ key: 'only', title: null, funnels: funnels.value }]
+    }
+    const known = GROUPS.flatMap((group) => group.funnels)
+    const other = { key: 'other', title: 'Other funnels', note: '', funnels: [] }
+
+    return [...GROUPS, other]
+        .map((group) => ({ ...group, funnels: funnels.value.filter((funnel) => (group === other ? !known.includes(funnel.funnel_name) : group.funnels.includes(funnel.funnel_name))) }))
+        .filter((group) => group.funnels.length)
+})
 
 const checkoutErrors = computed(() => data.value?.checkout_errors ?? null)
 
@@ -174,8 +213,7 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-        const response = await client.get(`/nova-vendor/nova-ai-report/funnels?${params}`)
+        const response = await cachedGet(`/nova-vendor/nova-ai-report/funnels?${params}`)
         data.value = response.data ?? {}
     } catch (err) {
         lastKey = null

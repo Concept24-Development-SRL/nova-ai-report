@@ -87,7 +87,7 @@ async function load() {
     scheduleNext()
 }
 
-watch(() => [props.params.days, props.params.device, props.params.visitor, props.node], () => { if (opened.value) load() })
+watch(() => [props.params.days, props.params.from, props.params.device, props.params.visitor, props.node], () => { if (opened.value) load() })
 watch(opened, v => { if (v) load() }, { immediate: true })
 
 /*

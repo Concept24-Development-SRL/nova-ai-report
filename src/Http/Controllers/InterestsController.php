@@ -3,6 +3,7 @@
 namespace Concept24\NovaAiReport\Http\Controllers;
 
 use App\Support\AiReportAccess;
+use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
 use Concept24\NovaAiReport\Support\InterestTrends;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,7 +11,8 @@ use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
 
 /**
- * „Sfera interesului”: nodurile, trendurile, arcele și constatările pe ultimele N zile încheiate (vezi InterestTrends).
+ * „Sfera interesului”: nodurile, trendurile, arcele și constatările pe perioada aleasă sus (`date_from`/`date_to`) sau pe
+ * ultimele 7 / 30 / 90 de zile încheiate (`days`, cardul de pe tablou); vezi InterestTrends.
  * Accesul se reverifică aici (Super Admin sau `ai-report:access`), peste middleware-ul uneltei.
  */
 class InterestsController extends Controller
@@ -26,6 +28,8 @@ class InterestsController extends Controller
             'lite'    => ['nullable', 'boolean'],
         ]);
 
-        return response()->json(InterestTrends::overview((int) ($data['days'] ?? 30), $data['device'] ?? 'all', $data['visitor'] ?? 'all', (bool) ($data['lite'] ?? false)));
+        [$days, $to] = DateRangeRequest::window($request) ?? [(int) ($data['days'] ?? 30), null];
+
+        return response()->json(InterestTrends::overview($days, $data['device'] ?? 'all', $data['visitor'] ?? 'all', (bool) ($data['lite'] ?? false), $to));
     }
 }

@@ -1011,6 +1011,8 @@
 @media (min-width: 1024px) { .nar-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .nar-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (min-width: 768px) { .nar-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Un singur card dintr-o pereche (pe un rând de rol): pe toată lățimea, cu aceeași distanță față de vecini. */
+.nar-grid-2.nar-grid-2--single { grid-template-columns: minmax(0, 1fr); }
 
 .nar-text-muted  { color: var(--isf-mut, #6b7280); }
 .nar-text-strong { color: var(--isf-text, #374151); }
@@ -1091,13 +1093,31 @@
 /* Roluri: lista (carduri ca în documentul „Funcționalități Agentice”) și pagina unui rol */
 .nar-role__owns { max-width: 75ch; font-size: 13px; line-height: 1.5; color: var(--isf-text); }
 .nar-role__main { max-width: 22rem; }
+/* Un rând cu date: întrebarea și butoanele sus, dedesubt blocurile filei din Analytics. */
+.nar-role__block { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--isf-line); }
+/* Titlurile de secțiune ale filei coboară sub întrebare: întrebarea rămâne titlul rândului. */
+.nar-role__block .nar-heading--section { margin-top: 0; padding-top: 0; border-top: 0; }
+.nar-role__block .nar-heading--section .nar-heading__title { font-size: 15px; }
+/* Pe un rând de rol, fila stă sub antetul rândului, nu direct în cadru: blocurile ei primesc aici cei 16px.
+   Specificitatea trece de `.nar-k p { margin: 0 }`, ca și notele și paragrafele filei să se dezlipească. */
+.nar-k .nar-role__block > :not(header) > * + * { margin-top: 16px; }
+.nar-role__block-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.nar-role__question { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--isf-strong); }
 .nar-role__items { margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--isf-line); border-radius: 14px; background: var(--isf-panel); }
 .nar-role__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px 16px; font-size: 14px; color: var(--isf-text); }
+.nar-role__block + .nar-role__items { margin-top: 20px; }
 .nar-role__item + .nar-role__item { border-top: 1px solid var(--isf-line); }
 .nar-role__link { background: none; border: 0; padding: 0; font-size: 13px; font-weight: 600; color: var(--isf-link); cursor: pointer; text-decoration: none; white-space: nowrap; }
 .nar-role__link:hover { color: var(--isf-link-h); text-decoration: underline; }
 .nar-role__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
 .nar-role__link--quiet { font-weight: 500; color: var(--isf-mut); }
+/* „Întreabă în Chat BI” / „Întreabă Atlas”: butoane cu iconiță, numele în tooltip (data-tip) și în aria-label. */
+.nar-ask { display: inline-flex; gap: 6px; }
+.nar-ask__btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--isf-line); border-radius: 8px; background: var(--isf-panel); color: var(--isf-link); cursor: pointer; transition: background .15s, border-color .15s; }
+.nar-ask__btn:hover { background: var(--isf-hover); border-color: var(--isf-line-2); }
+.nar-ask__btn:focus-visible { outline: 2px solid var(--isf-accent); outline-offset: 2px; }
+.nar-ask__btn::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); right: 0; padding: 4px 8px; border-radius: 6px; background: var(--isf-strong); color: var(--isf-panel-2); font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(2px); transition: opacity .12s, transform .12s; z-index: 5; }
+.nar-ask__btn:hover::after, .nar-ask__btn:focus-visible::after { opacity: 1; transform: none; }
 
 /* Buton de acțiune (ex. „Exportă CSV”), ca butonul de export al sferei interesului */
 .nar-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; border: 1px solid var(--isf-accent-line); background: var(--isf-accent-soft); color: var(--isf-strong); cursor: pointer; }
@@ -1141,13 +1161,14 @@ button.nar-product-link { background: none; border: 0; padding: 0; cursor: point
 .nar-reco-verdict--bad { border-left-color: var(--isf-bad); }
 .nar-reco-verdict--warn { border-left-color: var(--nar-reco-warn); }
 .nar-reco-verdict__label { font-family: var(--isf-font-mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--isf-mut-2); }
-.nar-reco-verdict__head { margin-top: 4px; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--isf-strong); }
-.nar-reco-verdict__detail { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--isf-text); max-width: 80ch; }
-.nar-reco-verdict__meta { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--isf-mut); max-width: 80ch; }
+/* Prefixate cu cardul: altfel `.nar-k h3, .nar-k p { margin: 0 }` le anulează distanțele. */
+.nar-reco-verdict .nar-reco-verdict__head { margin-top: 4px; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--isf-strong); }
+.nar-reco-verdict .nar-reco-verdict__detail { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--isf-text); max-width: 80ch; }
+.nar-reco-verdict .nar-reco-verdict__meta { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--isf-mut); max-width: 80ch; }
 .nar-reco-alarm { margin-top: 12px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--isf-bad); background: rgba(185, 28, 28, .08); color: var(--isf-bad); font-size: 13.5px; line-height: 1.55; }
 .dark .nar-reco-alarm { background: rgba(255, 180, 168, .08); }
 .nar-reco-alarm strong { display: block; font-size: 14.5px; }
-.nar-reco-ok { margin-top: 10px; font-size: 12.5px; color: var(--isf-mut); }
+.nar-k .nar-reco-ok { margin-top: 10px; font-size: 12.5px; color: var(--isf-mut); }
 .nar-reco-metric { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; background: var(--isf-panel); border: 1px solid var(--isf-line); border-top: 4px solid var(--isf-flat); border-radius: 18px; }
 .nar-reco-metric--good { border-top-color: var(--isf-good); }
 .nar-reco-metric--bad { border-top-color: var(--isf-bad); }
@@ -1171,6 +1192,6 @@ button.nar-product-link { background: none; border: 0; padding: 0; cursor: point
 .nar-reco-help strong { color: var(--isf-strong); }
 @media (max-width: 640px) {
     .nar-reco-verdict { padding: 14px 16px; }
-    .nar-reco-verdict__head { font-size: 17px; }
+    .nar-reco-verdict .nar-reco-verdict__head { font-size: 17px; }
     .nar-reco-metric__num { font-size: 19px; }
 }

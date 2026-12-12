@@ -558,6 +558,10 @@
     "Product page → Purchase": "Product page → Purchase",
     "Search → Purchase": "Search → Purchase",
     "Content bands → Cart": "Content bands → Cart",
+    "Checkout, step by step": "Checkout, step by step",
+    "Contact details": "Contact details",
+    "Shipping method": "Shipping method",
+    "Order summary": "Order summary",
     "New account": "New account",
     "AI Assistant → Purchase": "AI Assistant → Purchase",
     "Assistant opened": "Assistant opened",
@@ -720,5 +724,14 @@
     "Price": "Price",
     "In stock": "In stock",
     "On sale": "On sale",
-    "New products": "New products"
+    "New products": "New products",
+    "The road to an order": "The road to an order",
+    "From any visit, and from a product page, to a placed order.": "From any visit, and from a product page, to a placed order.",
+    "How customers reach products": "How customers reach products",
+    "Each way of finding a product: the category list, search, content bands and the AI assistant, up to the cart or the order.": "Each way of finding a product: the category list, search, content bands and the AI assistant, up to the cart or the order.",
+    "Visitors who opened the registration form and created an account.": "Visitors who opened the registration form and created an account.",
+    "From the cart to the placed order: the whole road, then the order details page section by section.": "From the cart to the placed order: the whole road, then the order details page section by section.",
+    "Other funnels": "Other funnels",
+    "Placing the order": "Placing the order",
+    "Creating an account": "Creating an account"
 }

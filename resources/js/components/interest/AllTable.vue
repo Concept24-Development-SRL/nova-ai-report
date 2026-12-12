@@ -44,7 +44,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import LazySection from './LazySection.vue'
-import { fmtInt, fmtPct, fmtSigned, signClass, dimLabel } from './format.js'
+import { fmtInt, fmtPct, fmtSigned, signClass, dimLabel, periodParams } from './format.js'
 
 const props = defineProps({ params: { type: Object, required: true } })
 defineEmits(['select'])
@@ -85,12 +85,12 @@ async function exportCsv() {
     exporting.value = true
     try {
         const r = await Nova.request().get('/nova-vendor/nova-ai-report/kpi/interests/export', {
-            params: { days: props.params.days, device: props.params.device, visitor: props.params.visitor }, responseType: 'blob',
+            params: { ...periodParams(props.params), device: props.params.device, visitor: props.params.visitor }, responseType: 'blob',
         })
         const url = URL.createObjectURL(r.data)
         const a = document.createElement('a')
         a.href = url
-        a.download = `interese-${props.params.days}-zile.csv`
+        a.download = props.params.from ? `interese-${props.params.from}-${props.params.to}.csv` : `interese-${props.params.days}-zile.csv`
         document.body.appendChild(a)
         a.click()
         a.remove()

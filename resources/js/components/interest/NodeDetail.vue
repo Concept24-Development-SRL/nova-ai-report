@@ -4,14 +4,14 @@
             <h3 class="isf-h2">{{ sel.label }}</h3>
             <span :class="['isf-trend', trendClass(sel)]">{{ fmtTrend(sel) }}</span>
         </div>
-        <span class="isf-mono">{{ capital(dimLabel(sel.dimension)) }}<template v-if="sel.group"> · {{ sel.group }}</template> · ultimele {{ params.days }} zile</span>
+        <span class="isf-mono">{{ capital(dimLabel(sel.dimension)) }}<template v-if="sel.group"> · {{ sel.group }}</template> · {{ params.label }}</span>
         <p v-if="sel.rising_weeks >= 3" class="isf-tag isf-tag--warn">crește de {{ sel.rising_weeks }} săptămâni la rând</p>
 
         <p class="isf-interp">{{ interpretation }}</p>
 
         <LineChart
             :values="sel.series" :second="showLy ? sel.series_ly : null" :labels="chartLabels"
-            :color="`rgb(${color})`" :label="`Evoluția interesului pe ultimele ${params.days} zile`"
+            :color="`rgb(${color})`" :label="`Evoluția interesului, ${params.label}`"
         />
         <p class="isf-small">
             {{ overview.seasonal.bucket === 'week' ? 'Scor pe săptămâni' : 'Scor pe zile' }}.
@@ -41,7 +41,7 @@
                 </div>
             </div>
             <p class="isf-small">Dorințe, alături de parcurs (nu sunt un pas între coș și comandă): {{ fmtInt(sel.wishlist) }}.</p>
-            <p class="isf-small">Cifre pentru ultimele {{ params.days }} zile, aceleași ca în indicatorii de mai sus. Pașii numără evenimente, nu aceleași sesiuni: un vizitator poate adăuga în coș un produs văzut mai devreme, deci procentele sunt orientative.</p>
+            <p class="isf-small">Cifre pentru {{ params.label }}, aceleași ca în indicatorii de mai sus. Pașii numără evenimente, nu aceleași sesiuni: un vizitator poate adăuga în coș un produs văzut mai devreme, deci procentele sunt orientative.</p>
         </div>
 
         <div v-if="!compact">
@@ -102,7 +102,7 @@ async function load() {
     products.value = r?.products ?? []
     loadingDetail.value = false
 }
-watch(() => [props.sel.id, props.params.days, props.params.device, props.params.visitor], load, { immediate: true })
+watch(() => [props.sel.id, props.params.days, props.params.from, props.params.device, props.params.visitor], load, { immediate: true })
 
 /** Pâlnia vine din aceleași cifre ca indicatorii de deasupra (nodul din prezentarea generală), ca să nu difere. */
 const funnel = computed(() => {

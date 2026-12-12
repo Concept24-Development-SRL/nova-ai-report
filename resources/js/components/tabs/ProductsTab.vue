@@ -1,4 +1,3 @@
-import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
@@ -13,7 +12,7 @@ import axios from 'axios'
         <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="nar-kpi-grid">
+            <div v-if="show('kpis')" class="nar-kpi-grid">
                 <KpiCard
                     :label="t('Product Views')"
                     :value="kpi.total_views"
@@ -49,7 +48,7 @@ import axios from 'axios'
             </div>
 
             <!-- Rata de click în liste: „afișat” = cardul a fost cel puțin pe jumătate vizibil o secundă -->
-            <section v-if="listPerf && listPerf.available">
+            <section v-if="listPerf && listPerf.available && show('list')">
                 <SectionHeading
                     :title="t('Click rate in lists')"
                     :note="t('A product counts as seen when at least half of its card was on screen for one second, in a category, in search results or in a content band. Click rate = clicks on the product out of the times it was seen. Position = place in the list (1 = first).')"
@@ -87,7 +86,7 @@ import axios from 'axios'
             </section>
 
             <!-- Clasamentele de produse: același DataTable ca tabelele de mai sus -->
-            <section>
+            <section v-if="show('ranking')">
                 <SectionHeading
                     :title="t('Product rankings')"
                     :note="t('Favorites = additions in the selected period. Stock alerts = customers waiting now for the product to be back in stock. Stock = units in stock now, all variants. The export lists every product with activity in the period, with stock or with stock alerts.')"
@@ -95,7 +94,7 @@ import axios from 'axios'
 
                 <Card class="nar-panel">
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                        <div class="nar-subtabs" style="margin: 0">
+                        <div v-if="!only" class="nar-subtabs" style="margin: 0">
                             <button
                                 v-for="tab in productTabs"
                                 :key="tab.key"
@@ -129,20 +128,25 @@ import DataTable from '../DataTable.vue'
 import { isActive } from '../../utils/segment.js'
 import { t } from '../../utils/i18n.js'
 import { formatValue } from '../../utils/format.js'
+import { blockFilter, blockValues, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: {
         type: Object,
         required: true,
     },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
 const loading        = ref(false)
 const error          = ref(null)
 const data           = ref(null)
-const activeProductTab = ref('top_viewed')
+/** În Roluri, clasamentul e fixat de rând („ranking:awaited”) și butoanele clasamentelor nu apar. */
+const activeProductTab = ref(blockValues(props, 'ranking')[0] ?? 'top_viewed')
 const exporting      = ref(false)
 
 // ─── Product tab definitions ──────────────────────────────────────────────────
@@ -236,11 +240,7 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined'
-            ? Nova.request()
-            : axios
-
-        const response = await client.get('/nova-vendor/nova-ai-report/products', { params })
+        const response = await cachedGet('/nova-vendor/nova-ai-report/products', { params })
         data.value = response.data ?? {}
     } catch (e) {
         error.value = e?.response?.data?.message ?? e.message ?? t('Unknown error')

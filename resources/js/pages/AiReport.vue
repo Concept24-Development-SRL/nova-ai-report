@@ -85,9 +85,7 @@
                 <RolesTab
                     :date-range="effectiveRange"
                     :role-key="roleKey"
-                    :tab-labels="tabLabels"
                     @open-role="openRole"
-                    @open-tab="openTab"
                     @open-prompt="openPrompt"
                 />
             </KpiTabFrame>
@@ -108,7 +106,10 @@
                 <component :is="currentTabComponent" :date-range="effectiveRange" />
             </KpiTabFrame>
 
-            <component v-else :is="currentTabComponent" :date-range="effectiveRange" />
+            <!-- Fila Interese nu are cadru: selectorul de perioadă intră în antetul sferei (slotul `period`). -->
+            <component v-else :is="currentTabComponent" :date-range="effectiveRange">
+                <template #period><DateRangePicker v-model="dateRange" :compare="false" /></template>
+            </component>
         </div>
     </div>
 </template>
@@ -169,7 +170,6 @@ const allTabs = [
 
 const hasKpiTables = ref(true)
 const tabs = computed(() => hasKpiTables.value ? allTabs : allTabs.filter(t => !KPI_TABS.has(t.key)))
-const tabLabels = computed(() => Object.fromEntries(allTabs.map(tab => [tab.key, t(tab.label)])))
 
 /*
  * Trei vederi; fără tabelele KPI rămâne doar Chat BI. Linkurile vechi `?tab=<fila>` (alerte, cardul „Sfera interesului”,

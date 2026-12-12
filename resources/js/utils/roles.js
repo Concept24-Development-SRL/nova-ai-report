@@ -6,7 +6,10 @@
  *
  * Card: { ep: endpoint, key: cheie din `kpis` (valoare `current`, comparație `previous`) sau path/prev: căi explicite,
  *         label, format: number | currency | percent, inverse: true când mai puțin e mai bine }.
- * Rând: { text, tab: fila din Analytics } | { text, prompt: titlul din galerie } | { text, role: alt rol } | { text, href: pagină CMS }.
+ * Rând cu date: { text, tab: fila din Analytics, show: blocurile filei afișate pe rând (ex. ['menu'], ['funnel:checkout']),
+ *                 page: pagina deschisă direct în fila Pagini, prompt: promptul din galerie pentru Chat BI (altfel textul rândului) }.
+ *                 Cheile `show` sunt cele din `only` ale fiecărei file (vezi utils/blocks.js).
+ * Întrebare: { text, prompt: titlul din galerie } | { text, role: alt rol } | { text, href: pagină CMS }.
  */
 export const ROLES = [
     {
@@ -29,13 +32,12 @@ export const ROLES = [
                     { ep: 'ux', path: 'behavior.menu.usage_rate', label: 'Vizite în care s-a folosit meniul', format: 'percent' },
                 ],
                 items: [
-                    { text: 'Îi ajută meniul pe clienți să găsească?', tab: 'ux' },
-                    { text: 'Găsesc clienții ce caută în bara de căutare?', tab: 'search' },
-                    { text: 'După ce filtrează clienții produsele', tab: 'ux' },
-                    { text: 'Care secțiuni de pe prima pagină duc clienții la produse', tab: 'pages' },
-                    { text: 'Văd clienții promoțiile?', tab: 'ux' },
-                    { text: 'Câți pleacă din categorie fără să deschidă vreun produs', tab: 'funnels' },
-                    { text: 'Ce produse merită mutate mai sus în categorie', tab: 'products' },
+                    { text: 'Îi ajută meniul pe clienți să găsească?', tab: 'ux', show: ['menu'] },
+                    { text: 'Găsesc clienții ce caută în bara de căutare?', tab: 'search', show: ['terms', 'reform'] },
+                    { text: 'După ce filtrează clienții produsele', tab: 'ux', show: ['filters'] },
+                    { text: 'Care secțiuni de pe prima pagină duc clienții la produse', tab: 'pages', page: '/', show: ['bands'], prompt: 'Duce prima pagină vizitatorii la produse?' },
+                    { text: 'Câți pleacă din categorie fără să deschidă vreun produs', tab: 'funnels', show: ['funnel:category_to_cart'] },
+                    { text: 'Ce produse merită mutate mai sus în categorie', tab: 'products', show: ['list'], prompt: 'Ce produse merită mutate mai sus în categorie' },
                 ],
             },
             {
@@ -43,14 +45,14 @@ export const ROLES = [
                 outcome: 'Oferta potrivită: categorii, stoc, ce merge și ce stă, ce lipsește, asocieri și pachete.',
                 cards: [],
                 items: [
-                    { text: 'Produse care atrag, dar nu vând', tab: 'products' },
-                    { text: 'Stoc care stă: de promovat sau de lichidat', prompt: 'Produse: Bestsellers și Worst Performers' },
-                    { text: 'Ce trebuie readus urgent pe stoc', tab: 'products' },
+                    { text: 'Produse care atrag, dar nu vând', tab: 'products', show: ['ranking:low_performers'] },
+                    { text: 'Ce trebuie readus urgent pe stoc', tab: 'products', show: ['ranking:awaited'] },
+                    { text: 'Cât vând recomandările de pe fișă', tab: 'recommendations', show: ['verdict', 'attributed', 'table:block'] },
+                    { text: 'Vânzări pierdute din căutări fără rezultat', tab: 'search', show: ['zero'], prompt: 'Vânzări pierdute din căutări fără rezultat' },
+                    { text: 'La ce preț ar cumpăra clienții', tab: 'events', show: ['event:price_alert_signup'], prompt: 'La ce preț ar cumpăra clienții' },
+                    { text: 'Stoc care stă: de promovat sau de lichidat', prompt: 'Stocuri: Stoc Fără Mișcare (Dead Stock)' },
                     { text: 'Ce produse se cumpără des împreună și nu sunt încă asociate', prompt: 'Produse: Produse Cumpărate Împreună (Cross-sell)' },
-                    { text: 'Cât vând recomandările de pe fișă', tab: 'recommendations' },
                     { text: 'Ce cer clienții și nu ai în catalog', prompt: 'Conversie: Căutări Interne pe Site' },
-                    { text: 'Vânzări pierdute din căutări fără rezultat', tab: 'search' },
-                    { text: 'La ce preț ar cumpăra clienții', tab: 'events' },
                 ],
             },
             {
@@ -60,7 +62,7 @@ export const ROLES = [
                 items: [
                     { text: 'Ce categorii trag vânzările acum', prompt: 'Vânzări: Produs și Categorie' },
                     { text: 'Profitabilitatea pe categorii', prompt: 'Vânzări: Profitabilitate pe Categorii' },
-                    { text: 'Cifrele fiecărui produs: vânzări, stoc și cerere', tab: 'products' },
+                    { text: 'Cifrele fiecărui produs: vânzări, stoc și cerere', tab: 'products', show: ['ranking:top_revenue'] },
                 ],
             },
         ],
@@ -81,9 +83,9 @@ export const ROLES = [
                 outcome: 'Ce a mers și ce nu: promoții, vouchere.',
                 cards: [],
                 items: [
-                    { text: 'Văd clienții promoțiile?', tab: 'ux' },
-                    { text: 'Funcționează voucherele?', tab: 'events' },
-                    { text: 'Ce aduc campaniile cu cost (ROAS, cost pe comandă)', role: 'bi' },
+                    { text: 'Ce aduc campaniile: venit la 1 leu cheltuit (ROAS) și cost pe comandă', tab: 'acquisition', show: ['campaigns'] },
+                    { text: 'Văd clienții promoțiile?', tab: 'ux', show: ['bands'], prompt: 'Văd clienții promoțiile?' },
+                    { text: 'Funcționează voucherele?', tab: 'events', show: ['event:voucher_applied', 'event:voucher_failed'], prompt: 'Vânzări: Raport Vouchere și Discounturi' },
                 ],
             },
         ],
@@ -108,8 +110,8 @@ export const ROLES = [
                 ],
                 items: [
                     { text: 'La ce pas pierzi cumpărătorii', prompt: 'Conversie: Analiză Funnel de Conversie' },
-                    { text: 'Pe ce drum ajung clienții la comandă', tab: 'funnels' },
-                    { text: 'Unde se blochează și se enervează vizitatorii', tab: 'ux' },
+                    { text: 'Pe ce drum ajung clienții la comandă', tab: 'funnels', show: ['funnel:visit_to_purchase', 'funnel:product_to_purchase', 'funnel:search_to_purchase'] },
+                    { text: 'Unde se blochează și se enervează vizitatorii', tab: 'ux', show: ['rage'] },
                 ],
             },
             {
@@ -121,20 +123,20 @@ export const ROLES = [
                     { ep: 'funnels', path: 'checkout_errors.attempts', label: 'Comenzi respinse la trimitere', format: 'number', inverse: true },
                 ],
                 items: [
-                    { text: 'Câți bani rămân în coșuri abandonate', tab: 'sales' },
+                    { text: 'Câți bani rămân în coșuri abandonate', tab: 'sales', show: ['carts', 'no_reminder'] },
                     { text: 'Analiza coșurilor abandonate', prompt: 'Conversie: Coșuri Abandonate' },
                     { text: 'Unde eșuează plățile', prompt: 'Logistica: Metode de Plată' },
-                    { text: 'La ce pas din checkout renunță clienții', tab: 'funnels' },
-                    { text: 'Ce erori îi opresc pe clienți din comandă', tab: 'funnels' },
+                    { text: 'La ce pas din checkout renunță clienții', tab: 'funnels', show: ['funnel:checkout_steps', 'funnel:checkout'] },
+                    { text: 'Ce erori îi opresc pe clienți din comandă', tab: 'funnels', show: ['errors'] },
                 ],
             },
             {
-                title: 'Site rapid și stabil',
-                outcome: 'Un site care nu pierde clienți, nici pe mobil.',
+                title: 'Mobil și tehnologie',
+                outcome: 'Un site care nu pierde clienți pe niciun aparat: mobil, sistem, ecran.',
                 cards: [],
                 items: [
-                    { text: 'Pierzi clienți pe mobil?', prompt: 'Conversie: Rată de Conversie' },
-                    { text: 'Cumpără mai ușor cei care revin?', tab: 'retention' },
+                    { text: 'Pierzi clienți pe mobil?', tab: 'traffic', show: ['technology:os', 'technology:screen'], prompt: 'Pierzi clienți pe mobil?' },
+                    { text: 'Cumpără mai ușor cei care revin?', tab: 'retention', show: ['customers'], prompt: 'Cumpără mai ușor cei care revin?' },
                 ],
             },
         ],
@@ -158,7 +160,7 @@ export const ROLES = [
                     { ep: 'overview', path: 'channels.assistant.current.revenue', prev: 'channels.assistant.previous.revenue', label: 'Venit din comenzile asistentului', format: 'currency' },
                 ],
                 items: [
-                    { text: 'Pâlnia „Asistent AI → Comandă”', tab: 'funnels' },
+                    { text: 'Câți ajung de la asistent la comandă', tab: 'funnels', show: ['funnel:assistant_to_purchase'] },
                 ],
             },
         ],
@@ -183,11 +185,11 @@ export const ROLES = [
                     { ep: 'retention/customers', key: 'returning_customers_revenue', label: 'Venit de la clienții reveniți', format: 'currency' },
                 ],
                 items: [
-                    { text: 'Cine sunt clienții cei mai valoroși', prompt: 'Clienți: Segmentare RFM' },
+                    { text: 'Cine sunt clienții cei mai valoroși', tab: 'retention', show: ['top'], prompt: 'Clienți: Segmentare RFM' },
+                    { text: 'Câți clienți rămân după 30, 60 și 90 de zile', tab: 'retention', show: ['cohorts'], prompt: 'Clienți: Analiză Cohortă Retenție' },
+                    { text: 'Cât valorează un client în timp', tab: 'retention', show: ['ltv'], prompt: 'Clienți: Valoarea pe Viață a Clientului (CLV)' },
                     { text: 'Ce clienți pierzi', prompt: 'Clienți: Clienți Inactivi – Risc Churn' },
-                    { text: 'Cât valorează un client în timp', prompt: 'Clienți: Valoarea pe Viață a Clientului (CLV)' },
                     { text: 'Cât aduc clienții noi față de cei fideli', prompt: 'Clienți: Clienți Noi vs. Recurenți' },
-                    { text: 'Câți clienți rămân după 30, 60 și 90 de zile', prompt: 'Clienți: Analiză Cohortă Retenție' },
                 ],
             },
             {
@@ -199,8 +201,8 @@ export const ROLES = [
                     { ep: 'acquisition', path: 'leads.totals.newsletter_signup.current', prev: 'leads.totals.newsletter_signup.previous', label: 'Abonări la newsletter', format: 'number' },
                 ],
                 items: [
-                    { text: 'Câte coșuri abandonate recuperezi', tab: 'sales' },
-                    { text: 'Aduc emailurile comenzi?', tab: 'acquisition' },
+                    { text: 'Câte coșuri abandonate recuperezi', tab: 'sales', show: ['carts', 'reminder', 'recovery_time', 'automation'] },
+                    { text: 'Aduc emailurile comenzi?', tab: 'acquisition', show: ['channels'], prompt: 'Aduc emailurile comenzi?' },
                     { text: 'Când și dacă vine a doua comandă', prompt: 'Clienți: Rata de Revenire la Cumpărare' },
                     { text: 'Produse salvate la favorite, de reamintit', prompt: 'Produse: Wishlist și Produse Favorite' },
                     { text: 'Cum răspund clienții la mesajele automate', href: '/automations/program' },
@@ -211,7 +213,7 @@ export const ROLES = [
                 outcome: 'Clienți care rămân: păreri după cumpărare, puncte de fidelitate.',
                 cards: [],
                 items: [
-                    { text: 'Cât de mulțumiți sunt clienții (recenzii trimise)', tab: 'events' },
+                    { text: 'Cât de mulțumiți sunt clienții (recenzii trimise)', tab: 'events', show: ['event:review_submitted'], prompt: 'Clienți: Recenzii și Satisfacție Produse' },
                 ],
             },
         ],
@@ -237,7 +239,7 @@ export const ROLES = [
                     { ep: 'acquisition', key: 'revenue_per_session', label: 'Venit pe vizită', format: 'currency' },
                 ],
                 items: [
-                    { text: 'Cum merg vânzările azi, săptămâna asta, luna asta', tab: 'sales' },
+                    { text: 'Cum merg vânzările azi, săptămâna asta, luna asta', tab: 'sales', show: ['trend', 'compare'] },
                     { text: 'Comenzile și încasările, zi cu zi', prompt: 'Vânzări: Raport Venituri Zilnic / Lunar' },
                     { text: 'Luna pe o pagină: 7 cifre esențiale', prompt: 'Financiar: Dashboard Executiv Lunar' },
                     { text: 'Încotro merge magazinul în ultimele 6 luni', prompt: 'Financiar: Evoluție Strategică 6 Luni' },
@@ -255,8 +257,8 @@ export const ROLES = [
                     { ep: 'acquisition', key: 'conversion_rate', label: 'Rata de conversie a vizitelor', format: 'percent' },
                 ],
                 items: [
-                    { text: 'De unde vin vizitele și vânzările', tab: 'acquisition' },
-                    { text: 'Cât aduc vizitele directe și alte site-uri', tab: 'traffic' },
+                    { text: 'De unde vin vizitele și vânzările', tab: 'acquisition', show: ['channels', 'new_users'] },
+                    { text: 'Cât aduc vizitele directe și alte site-uri', tab: 'traffic', show: ['sources'], prompt: 'Cât aduc vizitele directe și alte site-uri' },
                 ],
             },
             {
@@ -264,7 +266,7 @@ export const ROLES = [
                 outcome: 'Cât rămâne: cost pe comandă și costul mărfii.',
                 cards: [],
                 items: [
-                    { text: 'Cât te costă o comandă din reclame (cost, ROAS, cost pe comandă)', tab: 'acquisition' },
+                    { text: 'Cât te costă o comandă din reclame: cost, venit la 1 leu cheltuit (ROAS), cost pe comandă', tab: 'acquisition', show: ['campaigns'], prompt: 'Cât te costă o comandă din reclame' },
                 ],
             },
             {

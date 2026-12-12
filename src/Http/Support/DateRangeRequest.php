@@ -3,6 +3,7 @@
 namespace Concept24\NovaAiReport\Http\Support;
 
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 class DateRangeRequest
@@ -57,6 +58,23 @@ class DateRangeRequest
             'compare_from' => $compareFrom,
             'compare_to'   => $compareTo,
         ];
+    }
+
+    /**
+     * Perioada aleasă sus, ca număr de zile și ultima zi (sfera interesului lucrează pe zile încheiate la o dată); null când
+     * cererea nu are `date_from` (cardul de pe tablou trimite doar 7 / 30 / 90 de zile).
+     *
+     * @return array{0: int, 1: CarbonImmutable}|null
+     */
+    public static function window(Request $request): ?array
+    {
+        if (! $request->filled('date_from')) {
+            return null;
+        }
+
+        ['from' => $from, 'to' => $to] = self::parse($request);
+
+        return [self::days($from, $to), CarbonImmutable::parse($to->toDateString())];
     }
 
     /** Zilele calendaristice dintre două date, capete incluse (Carbon 3 întoarce float la `diffInDays`). */

@@ -9,12 +9,13 @@
                     <p v-if="!compact" class="isf-sub">Ce îi atrage pe vizitatori acum, ce crește, ce scade și ce propune Atlas să faci.</p>
                 </div>
                 <div class="isf-filters">
-                    <div class="isf-seg" role="group" aria-label="Perioada">
+                    <div v-if="!range" class="isf-seg" role="group" aria-label="Perioada">
                         <button
                             v-for="p in periods" :key="p" type="button" class="isf-pill"
                             :aria-pressed="String(days === p)" :class="{ 'is-on': days === p }" @click="days = p"
                         >{{ p }} zile</button>
                     </div>
+                    <slot v-else name="period" />
                     <div v-if="!compact" class="isf-chips" role="group" aria-label="Segment">
                         <button
                             v-for="s in segments" :key="s.key" type="button" class="isf-chip"
@@ -120,10 +121,11 @@ import AudienceSection from './interest/AudienceSection.vue'
 import CustomersSection from './interest/CustomersSection.vue'
 import PathsSection from './interest/PathsSection.vue'
 import AllTable from './interest/AllTable.vue'
-import { dimLabel, fmtTrend, trendClass, hasAtlas, novaUrl, fetchDetail } from './interest/format.js'
+import { dimLabel, fmtTrend, trendClass, hasAtlas, novaUrl, fetchDetail, fmtDate, periodParams } from './interest/format.js'
 
 /* `preset`: sferă mică pe date primite de la cel care o folosește (interesele unui singur client): fără filtre, fără încărcare. */
-const props = defineProps({ compact: { type: Boolean, default: false }, preset: { type: Object, default: null } })
+/** `dateRange`: perioada aleasă sus în Analist BI (fila Interese, Roluri); fără ea (cardul de pe tablou), pastilele 7 / 30 / 90 de zile. */
+const props = defineProps({ compact: { type: Boolean, default: false }, preset: { type: Object, default: null }, dateRange: { type: Object, default: null } })
 
 const periods = [7, 30, 90]
 const segments = [
@@ -151,14 +153,22 @@ const workItems = ref([])
 
 const canAsk = ref(hasAtlas())
 
+const range = computed(() => (props.dateRange?.from && props.dateRange?.to ? { from: props.dateRange.from, to: props.dateRange.to } : null))
+
 /** Parametrii comuni ai secțiunilor de detaliu (reactivi: secțiunile se reîncarcă la schimbare). */
-const params = reactive({ days: 30, device: 'all', visitor: 'all' })
-watch([days, segment], () => {
+const params = reactive({ days: 30, from: null, to: null, label: 'ultimele 30 de zile', device: 'all', visitor: 'all' })
+/* Sursele: capetele perioadei, nu obiectul (`dateRange` se schimbă și la segmentul din bara de sus, pe care sfera nu-l folosește). */
+const rangeEnds = [() => range.value?.from, () => range.value?.to]
+watch([days, segment, ...rangeEnds], () => {
     const seg = segments.find(s => s.key === segment.value)
-    params.days = days.value
+    const r = range.value
+    params.days = r ? Math.round((Date.parse(r.to) - Date.parse(r.from)) / 864e5) + 1 : days.value
+    params.from = r?.from ?? null
+    params.to = r?.to ?? null
+    params.label = r ? `perioada ${fmtDate(r.from)} – ${fmtDate(r.to)}` : `ultimele ${days.value}${days.value >= 20 ? ' de' : ''} zile`
     params.device = seg.device
     params.visitor = seg.visitor
-})
+}, { immediate: true })
 
 const nodes = computed(() => data.value?.nodes ?? [])
 const insights = computed(() => (data.value?.insights ?? []).slice(0, props.compact ? 2 : 6))
@@ -204,7 +214,7 @@ async function load() {
     const seg = segments.find(s => s.key === segment.value)
     try {
         const r = await Nova.request().get('/nova-vendor/nova-ai-report/kpi/interests', {
-            params: props.compact ? { days: days.value, lite: 1 } : { days: days.value, device: seg.device, visitor: seg.visitor },
+            params: props.compact ? { ...periodParams(params), lite: 1 } : { ...periodParams(params), device: seg.device, visitor: seg.visitor },
         })
         if (id !== reqId) return
         if (r.data?.available === false) { unavailable.value = true; return }
@@ -219,7 +229,7 @@ async function load() {
         if (id === reqId) loading.value = false
     }
 }
-watch([days, segment], load)
+watch([days, segment, ...rangeEnds], load)
 watch(() => props.preset, () => { if (props.preset) load() })
 
 async function loadWork() {
@@ -227,7 +237,7 @@ async function loadWork() {
     const r = await fetchDetail('work', params)
     workItems.value = r?.items ?? []
 }
-watch(() => [params.days, params.device, params.visitor], loadWork)
+watch(() => [params.days, params.from, params.device, params.visitor], loadWork)
 
 function select(id) { if (byId.value[id]) selectedId.value = id }
 

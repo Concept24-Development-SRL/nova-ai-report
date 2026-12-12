@@ -9,14 +9,14 @@
         <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
 
-            <div class="nar-kpi-grid">
+            <div v-if="show('kpis')" class="nar-kpi-grid">
                 <KpiCard :label="t('Searches')" :value="kpi.searches" :previous="prev.searches" icon="fas fa-search" />
                 <KpiCard :label="t('Sessions with search')" :value="kpi.sessions" :previous="prev.sessions" icon="fas fa-users" />
                 <KpiCard :label="t('Zero-result rate')" :value="kpi.no_results_rate" :previous="prev.no_results_rate" :inverse="true" format="percent" icon="fas fa-ban" />
                 <KpiCard :label="t('Result click rate')" :value="kpi.click_rate" :previous="prev.click_rate" format="percent" icon="fas fa-hand-pointer" />
             </div>
 
-            <Card class="nar-panel">
+            <Card v-if="show('trend')" class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Searches — Daily Trend') }}</p>
                 <KpiTrendChart
                     v-if="series.length"
@@ -31,12 +31,12 @@
                 <p v-else class="nar-text-muted py-6 text-center text-xs">{{ t('No searches in this period.') }}</p>
             </Card>
 
-            <Card class="nar-panel">
+            <Card v-if="show('terms')" class="nar-panel">
                 <p class="nar-card-title mb-4">{{ t('Top terms') }}</p>
                 <DataTable :columns="topColumns" :rows="data?.top_terms ?? []" :empty="t('No searches in this period.')" />
             </Card>
 
-            <Card class="nar-panel">
+            <Card v-if="show('zero')" class="nar-panel">
                 <p class="nar-card-title mb-1">{{ t('Searches with no results') }}</p>
                 <p class="nar-note mb-4">{{ t('Terms customers looked for and found nothing: candidates for new products, synonyms or redirects.') }}</p>
                 <DataTable :columns="zeroColumns" :rows="data?.zero_results ?? []" :empty="t('No searches without results in this period.')">
@@ -44,7 +44,7 @@
                 </DataTable>
             </Card>
 
-            <section v-if="reform">
+            <section v-if="reform && show('reform')">
                 <SectionHeading
                     :title="t('Reworded searches')"
                     :note="t('A search followed within 5 minutes, in the same visit, by a different term: the visitor did not find what they wanted at first. Continuing to type the same word does not count. A click on a result after the new search means the rewording worked.')"
@@ -71,16 +71,19 @@
 <script setup>
 import KpiUnavailable from '../KpiUnavailable.vue'
 import { ref, computed, watch, onMounted } from 'vue'
-import axios from 'axios'
 import KpiCard from '../KpiCard.vue'
 import SectionHeading from '../SectionHeading.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import DataTable from '../DataTable.vue'
 import { t } from '../../utils/i18n.js'
+import { blockFilter, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: { type: Object, required: true },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 const loading = ref(false)
 const error = ref(null)
@@ -131,8 +134,7 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-        const response = await client.get('/nova-vendor/nova-ai-report/search', { params })
+        const response = await cachedGet('/nova-vendor/nova-ai-report/search', { params })
         data.value = response.data ?? {}
     } catch (e) {
         error.value = e?.response?.data?.message ?? e.message ?? t('Unknown error')

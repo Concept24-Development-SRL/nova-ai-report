@@ -2,7 +2,7 @@
     <section class="isf-sec" aria-label="Tendințe">
         <header class="isf-sec__head">
             <h3 class="isf-h3">Tendințe</h3>
-            <p class="isf-small">Cota interesului în perioadă față de perioada anterioară de aceeași lungime (zile încheiate).</p>
+            <p class="isf-small">Cota interesului în perioadă față de perioada anterioară de aceeași lungime.</p>
         </header>
         <p v-if="!overview.trend_ok" class="isf-note">
             Nu arătăm tendințe: {{ overview.totals.previous.sessions < overview.min_sessions

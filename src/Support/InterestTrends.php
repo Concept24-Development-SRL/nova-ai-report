@@ -6,6 +6,7 @@ use App\Modules\Kpi\Aggregators\InterestAggregator;
 use App\Modules\Kpi\Support\InternalTraffic;
 use Carbon\CarbonImmutable;
 use Concept24\NovaAiReport\Contracts\InterestInsightsProvider;
+use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
 use Concept24\NovaAiReport\Http\Support\KpiTables;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -60,11 +61,11 @@ final class InterestTrends
      *     insights: list<array<string, mixed>>
      * }
      */
-    public static function overview(int $days = 30, string $device = 'all', string $visitor = 'all', bool $lite = false): array
+    public static function overview(int $days = 30, string $device = 'all', string $visitor = 'all', bool $lite = false, ?CarbonImmutable $to = null): array
     {
-        $days    = in_array($days, self::DAYS, true) ? $days : 30;
-        $device  = in_array($device, self::DEVICES, true) ? $device : 'all';
-        $visitor = in_array($visitor, self::VISITORS, true) ? $visitor : 'all';
+        [$days, $to] = self::window($days, $to);
+        $device      = in_array($device, self::DEVICES, true) ? $device : 'all';
+        $visitor     = in_array($visitor, self::VISITORS, true) ? $visitor : 'all';
 
         // Cardul de pe tablou (`lite`) afișează aceleași cifre ca fila „Interese” pe segmentul „Toate”: aceeași socoteală și
         // aceeași cheie de cache. O variantă ușoară (sesiuni din rollup-ul zilnic) dădea altă conversie medie a magazinului,
@@ -73,7 +74,6 @@ final class InterestTrends
             [$device, $visitor, $lite] = ['all', 'all', false];
         }
 
-        $to  = CarbonImmutable::today()->subDay();
         $key = 'nova-ai-report:interests:'.md5(implode('|', [$days, $device, $visitor, $to->toDateString(), app()->getLocale(), 'v4']));
 
         if (! KpiTables::interestsAvailable()) {
@@ -100,9 +100,25 @@ final class InterestTrends
      *
      * @return array<string, mixed>
      */
-    public static function nodeDetail(string $nodeId, int $days = 30, string $device = 'all', string $visitor = 'all'): array
+    public static function nodeDetail(string $nodeId, int $days = 30, string $device = 'all', string $visitor = 'all', ?CarbonImmutable $to = null): array
     {
-        return InterestDetails::section('nodefull', $days, $device, $visitor, $nodeId);
+        return InterestDetails::section('nodefull', $days, $device, $visitor, $nodeId, $to);
+    }
+
+    /**
+     * Perioada analizată: `$days` zile care se încheie la `$to`. Fără `$to`, ultimele 7 / 30 / 90 de zile încheiate (până ieri:
+     * cardul de pe tablou, Atlas, serverul MCP). Cu `$to`, perioada aleasă sus în Analist BI, de orice lungime până la
+     * `DateRangeRequest::MAX_DAYS`; comparația rămâne perioada de aceeași lungime de dinainte.
+     *
+     * @return array{0: int, 1: CarbonImmutable}
+     */
+    public static function window(int $days, ?CarbonImmutable $to): array
+    {
+        if ($to === null) {
+            return [in_array($days, self::DAYS, true) ? $days : 30, CarbonImmutable::today()->subDay()];
+        }
+
+        return [max(1, min($days, DateRangeRequest::MAX_DAYS)), $to->startOfDay()];
     }
 
     /**
@@ -178,7 +194,7 @@ final class InterestTrends
             'previous_from' => $prevFrom->toDateString(), 'previous_to' => $prevTo->toDateString(),
         ];
         $payload['nodes']      = $nodes;
-        $links                 = $nodes === [] ? [] : self::links($nodes, $to, $device, $visitor);
+        $links                 = $nodes === [] ? [] : self::links($nodes, $days, $to, $device, $visitor);
         $payload['partial']    = $links === null;
         $payload['links']      = $links ?? [];
         $payload['rising']     = self::movers($nodes, 'up');
@@ -796,20 +812,20 @@ final class InterestTrends
     }
 
     /**
-     * Arcele: sesiunile (ultimele 30 de zile încheiate) în care apar două noduri afișate. Cel mult 5 noduri pe sesiune (cele cu
+     * Arcele: sesiunile din perioadă (cel mult ultimele 30 de zile ale ei: interogarea citește evenimentele brute) în care apar două noduri afișate. Cel mult 5 noduri pe sesiune (cele cu
      * scorul cel mai mare în sesiune), cel puțin 2 sesiuni pe pereche. O pereche structurală nu se numără: când produsele care
      * dau un nod le dau și pe celălalt (produsul și propria categorie / brand / atribut), nu e interes, ci catalog.
      *
      * @param  list<array<string, mixed>>  $nodes
      * @return list<array{a: string, b: string, sessions: int}>|null null când interogarea a eșuat (rezultatul nu se ține în cache decât 60 de secunde)
      */
-    private static function links(array $nodes, CarbonImmutable $to, string $device, string $visitor): ?array
+    private static function links(array $nodes, int $days, CarbonImmutable $to, string $device, string $visitor): ?array
     {
         if (! class_exists(InterestAggregator::class)) {
             return [];
         }
 
-        [$start, $end] = self::range($to->subDays(self::LINK_DAYS - 1), $to);
+        [$start, $end] = self::range($to->subDays(min($days, self::LINK_DAYS) - 1), $to);
         $excluded      = InterestAggregator::commonAttributeValues();
         $union         = null;
 

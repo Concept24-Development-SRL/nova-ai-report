@@ -4,6 +4,7 @@ namespace Concept24\NovaAiReport\Http\Controllers;
 
 use App\Support\AiReportAccess;
 use Concept24\NovaAiReport\Contracts\InterestInsightsProvider;
+use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
 use Concept24\NovaAiReport\Support\InterestDetails;
 use Concept24\NovaAiReport\Support\InterestTrends;
 use Illuminate\Http\JsonResponse;
@@ -27,12 +28,15 @@ class InterestDetailsController extends Controller
             'node'    => ['nullable', 'string', 'max:40'],
         ]);
 
+        [$days, $to] = DateRangeRequest::window($request) ?? [(int) ($data['days'] ?? 30), null];
+
         return response()->json(InterestDetails::section(
             $data['section'],
-            (int) ($data['days'] ?? 30),
+            $days,
             $data['device']  ?? 'all',
             $data['visitor'] ?? 'all',
             $data['node']    ?? null,
+            $to,
         ));
     }
 
@@ -40,9 +44,10 @@ class InterestDetailsController extends Controller
     {
         $this->authorizeAccess($request);
 
-        $data = $request->validate($this->rules());
-        $rows = InterestDetails::exportRows((int) ($data['days'] ?? 30), $data['device'] ?? 'all', $data['visitor'] ?? 'all');
-        $type = ['category' => 'categorie', 'brand' => 'brand', 'attribute_value' => 'atribut'];
+        $data        = $request->validate($this->rules());
+        [$days, $to] = DateRangeRequest::window($request) ?? [(int) ($data['days'] ?? 30), null];
+        $rows        = InterestDetails::exportRows($days, $data['device'] ?? 'all', $data['visitor'] ?? 'all', $to);
+        $type        = ['category' => 'categorie', 'brand' => 'brand', 'attribute_value' => 'atribut'];
 
         return response()->streamDownload(function () use ($rows, $type): void {
             $out = fopen('php://output', 'w');

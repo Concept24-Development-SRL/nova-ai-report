@@ -4,7 +4,7 @@
         <div v-else-if="error" class="nar-k-error">Nu am putut încărca recomandările: {{ error.message }}</div>
         <template v-else-if="data">
             <!-- 1. Verdictul, în cuvinte simple -->
-            <section v-if="experiment" class="nar-reco-verdict" :class="`nar-reco-verdict--${experiment.verdict.tone}`">
+            <section v-if="experiment && show('verdict')" class="nar-reco-verdict" :class="`nar-reco-verdict--${experiment.verdict.tone}`">
                 <div class="nar-reco-verdict__label">Ajută recomandările noi?</div>
                 <h3 class="nar-reco-verdict__head">{{ experiment.verdict.headline }}</h3>
                 <p class="nar-reco-verdict__detail">{{ experiment.verdict.detail }}</p>
@@ -13,25 +13,25 @@
                     În analiză (urmărirea de {{ experiment.period.window_days }} zile încheiată): {{ nr(experiment.groups.test.visitors) }} vizitatori în test, {{ nr(experiment.groups.control.visitors) }} în control<template v-if="experiment.excluded_mixed">; {{ nr(experiment.excluded_mixed) }} excluși (văzuți în ambele grupuri)</template>.
                 </p>
             </section>
-            <section v-else class="nar-reco-verdict nar-reco-verdict--neutral">
+            <section v-else-if="show('verdict')" class="nar-reco-verdict nar-reco-verdict--neutral">
                 <div class="nar-reco-verdict__label">Ajută recomandările noi?</div>
                 <h3 class="nar-reco-verdict__head">Verdictul nu e disponibil pe acest magazin</h3>
                 <p class="nar-reco-verdict__detail">Aplicația nu oferă calculul experimentului (test față de control). Mai jos rămân doar cifrele măsurate pe blocuri.</p>
             </section>
 
             <!-- 2. Alarma de alocare (SRM) -->
-            <section v-if="experiment?.srm?.alarm" class="nar-reco-alarm" role="alert">
+            <section v-if="experiment?.srm?.alarm && show('verdict')" class="nar-reco-alarm" role="alert">
                 <strong>Alocarea nu e echilibrată, rezultatele nu sunt de încredere.</strong>
                 Ar trebui să avem {{ experiment.srm.expected_control_percent }}% din vizitatori în control, dar avem {{ decimal(experiment.srm.observed_control_percent, 1) }}%
                 ({{ nr(experiment.srm.n_control) }} din {{ nr(experiment.srm.n_control + experiment.srm.n_test) }}). Probabilitatea ca o asemenea abatere să apară întâmplător e {{ pValue(experiment.srm.p_value) }}.
                 Verificați cookie-urile, cache-ul și dacă blocurile se încarcă la fel în ambele grupuri, înainte de a citi cifrele de mai jos.
             </section>
-            <p v-else-if="experiment?.srm" class="nar-reco-ok">
+            <p v-else-if="experiment?.srm && show('verdict')" class="nar-reco-ok">
                 Alocarea e echilibrată: {{ decimal(experiment.srm.observed_control_percent, 1) }}% în control față de {{ experiment.srm.expected_control_percent }}% configurat (verificare SRM, p = {{ pValue(experiment.srm.p_value) }}).
             </p>
 
             <!-- 3. Metricile primare -->
-            <template v-if="experiment?.primary">
+            <template v-if="experiment?.primary && show('primary')">
                 <SectionHeading
                     title="Ce comparăm (metricile principale)"
                     note="Doar vizitatorii cărora li s-a afișat un bloc de recomandări, urmăriți 7 zile de la prima expunere, fiecare o singură dată. Un vizitator de test e comparat cu unul de control, nu cu o perioadă anterioară: așa nu ne păcălesc sezonul sau campaniile."
@@ -60,10 +60,11 @@
             <!-- 4. Pâlnia măsurată (atribuită) -->
             <template v-if="data.rollup_available">
                 <SectionHeading
+                    v-if="show('attributed')"
                     title="Ce aduc blocurile (atribuit clickului)"
                     :note="`Perioada aleasă sus: ${data.period.from} – ${data.period.to}. Adăugările în coș, comenzile și venitul de aici sunt atribuite ultimului click pe recomandare din ultimele 7 zile, pe același produs: „atribuit, nu incremental”. Includ și clienți care ar fi cumpărat oricum, deci nu spun cât câștigăm datorită recomandărilor. Pentru asta, citiți comparația test față de control de mai sus.`"
                 />
-                <div class="nar-tile-grid">
+                <div v-if="show('attributed')" class="nar-tile-grid">
                     <KpiCard tile label="Expuneri (sesiuni) · test" :value="data.totals?.test.exposures ?? 0" format="number" />
                     <KpiCard tile label="Clickuri pe recomandări" :value="(data.totals?.test.clicks ?? 0) + (data.totals?.control.clicks ?? 0)" format="number" />
                     <KpiCard tile label="În coș, atribuit" :value="(data.totals?.test.add_to_carts ?? 0) + (data.totals?.control.add_to_carts ?? 0)" format="number" />
@@ -71,12 +72,12 @@
                     <KpiCard tile label="Venit, atribuit" :value="(data.totals?.test.revenue ?? 0) + (data.totals?.control.revenue ?? 0)" format="currency" />
                 </div>
 
-                <Card class="nar-panel">
+                <Card v-if="show('trend')" class="nar-panel">
                     <h3 class="nar-card-title mb-3">Pe zile</h3>
                     <KpiTrendChart :series="data.trend" :metrics="trendMetrics" :height="260" />
                 </Card>
 
-                <Card v-for="table in tables" :key="table.key" class="nar-panel">
+                <Card v-for="table in shownTables" :key="table.key" class="nar-panel">
                     <h3 class="nar-card-title mb-1">{{ table.title }}</h3>
                     <p class="nar-note mb-3">{{ table.note }}</p>
                     <DataTable :columns="columns" :rows="table.rows" empty="Nicio măsurătoare în perioada aleasă.">
@@ -89,7 +90,7 @@
             <p v-else class="nar-note">Tabelul de măsurare a recomandărilor nu există încă pe acest magazin (se creează la migrarea modulului KPI).</p>
 
             <!-- 5. Cum citim -->
-            <Card class="nar-panel">
+            <Card v-if="show('help')" class="nar-panel">
                 <h3 class="nar-card-title mb-2">Cum citim cifrele</h3>
                 <ul class="nar-reco-help">
                     <li><strong>Test și control.</strong> Fiecare vizitator e pus la întâmplare (după cookie-ul anonim) într-un grup. Controlul vede comportamentul vechi al magazinului, testul vede recomandările noi. Vizitatorii fără acord pentru statistici nu intră în experiment.</li>
@@ -104,17 +105,20 @@
 </template>
 
 <script setup>
-import axios from 'axios'
 import { ref, watch, onMounted, computed, h } from 'vue'
 import KpiCard from '../KpiCard.vue'
 import KpiTrendChart from '../KpiTrendChart.vue'
 import SectionHeading from '../SectionHeading.vue'
 import DataTable from '../DataTable.vue'
 import { decimal, formatValue } from '../../utils/format.js'
+import { blockFilter, blockValues, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: { type: Object, default: null },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 const loading = ref(false)
 const error = ref(null)
@@ -305,6 +309,13 @@ const tables = computed(() => [
     },
 ])
 
+/** În Roluri, doar tabelele cerute („table:block”). */
+const shownTables = computed(() => {
+    const wanted = blockValues(props, 'table')
+
+    return wanted.length ? tables.value.filter((table) => wanted.includes(table.key)) : props.only ? [] : tables.value
+})
+
 const trendMetrics = [
     { key: 'test_exposures', label: 'Expuneri test (sesiuni)' },
     { key: 'control_exposures', label: 'Expuneri control (sesiuni)' },
@@ -327,8 +338,7 @@ async function fetchData() {
     const params = new URLSearchParams({ date_from: props.dateRange.from, date_to: props.dateRange.to })
 
     try {
-        const client = typeof Nova !== 'undefined' ? Nova.request() : axios
-        const response = await client.get(`/nova-vendor/nova-ai-report/recommendations?${params}`)
+        const response = await cachedGet(`/nova-vendor/nova-ai-report/recommendations?${params}`)
         data.value = response.data ?? {}
     } catch (err) {
         lastKey = null

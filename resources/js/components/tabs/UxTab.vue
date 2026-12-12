@@ -1,4 +1,3 @@
-import axios from 'axios'
 <template>
     <div class="space-y-6">
         <!-- Loading -->
@@ -13,7 +12,7 @@ import axios from 'axios'
         <KpiUnavailable v-else-if="data && data.available === false" />
         <template v-else>
             <!-- KPI Cards Grid -->
-            <div class="nar-kpi-grid">
+            <div v-if="show('kpis')" class="nar-kpi-grid">
                 <KpiCard
                     :label="t('Total Events')"
                     :value="kpi.total_events"
@@ -49,7 +48,7 @@ import axios from 'axios'
             </div>
 
             <!-- Events + Sessions trend -->
-            <Card class="nar-panel">
+            <Card v-if="show('trend')" class="nar-panel">
                 <p class="nar-card-title mb-4">
                     {{ t('Events & Sessions — Daily Trend') }}
                 </p>
@@ -65,7 +64,7 @@ import axios from 'axios'
             </Card>
 
             <!-- Breakdowns: Event Types + Page Types -->
-            <div class="nar-grid-2">
+            <div v-if="show('breakdowns')" class="nar-grid-2">
                 <Card class="nar-panel">
                     <p class="nar-card-title mb-4">
                     {{ t('Top Events') }}
@@ -82,9 +81,9 @@ import axios from 'axios'
 
             <!-- Behaviour (raw events): hidden when the Kpi module is off -->
             <template v-if="behavior">
-                <h3 class="nar-section-title">{{ t('Page behavior') }}</h3>
+                <h3 v-if="!only" class="nar-section-title">{{ t('Page behavior') }}</h3>
 
-                <Card class="nar-panel">
+                <Card v-if="show('scroll')" class="nar-panel">
                     <p class="nar-card-title mb-1">{{ t('Scrolling by page type') }}</p>
                     <p class="nar-note mb-4">{{ t('Share of page views whose visitor scrolled to at least 50%, 75% and 100% of the page.') }}</p>
                     <DataTable :columns="scrollColumns" :rows="behavior.scroll" :empty="t('No data in this period.')">
@@ -92,7 +91,7 @@ import axios from 'axios'
                     </DataTable>
                 </Card>
 
-                <Card class="nar-panel">
+                <Card v-if="show('rage')" class="nar-panel">
                     <p class="nar-card-title mb-1">{{ t('Repeated clicks') }}</p>
                     <p class="nar-note mb-4">{{ t('Elements clicked many times in a row, a sign the visitor expected something to happen.') }}</p>
                     <DataTable :columns="rageColumns" :rows="behavior.rage" :empty="t('No repeated clicks in this period.')">
@@ -101,7 +100,7 @@ import axios from 'axios'
                 </Card>
 
                 <!-- Șase coloane: pe toată lățimea, una sub alta (pe jumătate de lățime ultima coloană ieșea din card). -->
-                <div class="space-y-6">
+                <div v-if="show('bands')" class="space-y-6">
                     <Card v-for="list in bandLists" :key="list.title" class="nar-panel">
                         <p class="nar-card-title" :class="list.note ? 'mb-1' : 'mb-4'">{{ list.title }}</p>
                         <p v-if="list.note" class="nar-note mb-4">{{ list.note }}</p>
@@ -123,7 +122,7 @@ import axios from 'axios'
                     </Card>
                 </div>
 
-                <div class="nar-grid-2">
+                <div v-if="show('filters')" class="nar-grid-2">
                     <Card class="nar-panel">
                         <p class="nar-card-title mb-4">{{ t('Filters used') }}</p>
                         <DataTable :columns="filterColumns" :rows="behavior.filters" :empty="t('No filters used in this period.')">
@@ -143,7 +142,7 @@ import axios from 'axios'
                     </Card>
                 </div>
 
-                <section v-if="behavior.menu">
+                <section v-if="behavior.menu && show('menu')">
                     <SectionHeading
                         :title="t('Navigation from the menu')"
                         :note="t('Clicks on the links of the main menu (desktop bar, mega menu and mobile menu). Visits that used the menu = visits with at least one click on a menu link, out of all visits.')"
@@ -181,13 +180,17 @@ import KpiTrendChart from '../KpiTrendChart.vue'
 import KpiPartitionChart from '../KpiPartitionChart.vue'
 import DataTable from '../DataTable.vue'
 import { labelEvent, labelPageType } from '../../utils/labels'
+import { blockFilter, cachedGet } from '../../utils/blocks.js'
 
 const props = defineProps({
     dateRange: {
         type: Object,
         required: true,
     },
+    only: { type: Array, default: null },
 })
+
+const show = blockFilter(props)
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -296,11 +299,7 @@ async function fetchData() {
     }
 
     try {
-        const client = typeof Nova !== 'undefined'
-            ? Nova.request()
-            : axios
-
-        const response = await client.get('/nova-vendor/nova-ai-report/ux', { params })
+        const response = await cachedGet('/nova-vendor/nova-ai-report/ux', { params })
         data.value = response.data ?? {}
     } catch (e) {
         error.value = e?.response?.data?.message ?? e.message ?? t('Unknown error')
