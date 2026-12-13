@@ -51,7 +51,19 @@
                 <p class="nar-card-title mb-1">{{ t('Content bands on the page') }}</p>
                 <p class="nar-note mb-4">{{ t('In page order: how many visitors saw each band and how many clicked it.') }}</p>
                 <DataTable :columns="bandColumns" :rows="detail.bands" :empty="t('No band views in this period.')">
-                    <template #cell-block_id="{ row }"><a :href="novaUrl(`/resources/block-texts/${row.block_id}`)" class="nar-product-link">#{{ row.block_id }}</a></template>
+                    <template #cell-block_id="{ row }">
+                        <div class="nar-stack">
+                            <a v-if="row.owner" :href="novaUrl(row.owner_url)" class="nar-product-link">{{ row.owner }}</a>
+                            <span v-if="row.title" class="nar-text-strong">{{ row.title }}</span>
+                            <a :href="novaUrl(`/resources/block-texts/${row.block_id}`)" class="nar-product-link nar-stack__sub">#{{ row.block_id }}</a>
+                        </div>
+                    </template>
+                    <template #cell-layout="{ row }">
+                        <div class="nar-stack">
+                            <span v-if="row.layout_name">{{ row.layout_name }}</span>
+                            <span class="nar-stack__sub nar-text-muted">{{ row.layout }}</span>
+                        </div>
+                    </template>
                 </DataTable>
             </Card>
 

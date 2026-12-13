@@ -4,6 +4,7 @@ namespace Concept24\NovaAiReport\Http\Controllers;
 
 use App\Modules\Kpi\Aggregators\PageAggregator;
 use Carbon\Carbon;
+use Concept24\NovaAiReport\Http\Support\BandDetails;
 use Concept24\NovaAiReport\Http\Support\DateRangeRequest;
 use Concept24\NovaAiReport\Http\Support\KpiQuery;
 use Concept24\NovaAiReport\Http\Support\PageTitles;
@@ -602,7 +603,7 @@ class PagesController extends Controller
                 'views'      => (int) $r->views,
                 'clicks'     => (int) $r->clicks,
                 'click_rate' => $r->views > 0 ? round($r->clicks / $r->views * 100, 2) : null,
-            ])->all();
+            ])->pipe(fn ($rows): array => BandDetails::describe($rows->all()));
     }
 
     /**
