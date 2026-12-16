@@ -314,14 +314,14 @@ class BiAgentOrchestrator
                 'type'     => 'function',
                 'function' => [
                     'name'        => 'get_report_recipe',
-                    'description' => 'Returnează rețeta SQL pentru un raport existent din CMS (App\\Nova\\*Report). Folosește acest tool când utilizatorul menționează unul din rapoartele CMS (Raport Comenzi, Raport Produse, Interacțiuni produse, Coșuri abandonate) sau dă URL-ul resursei (ex. `admin/cms/resources/sales-reports`). Tool-ul returnează: descriere, tabela sursă, formulele exacte ale metricilor, exemplu SQL parametrizat și note. APOI tu rulezi `execute_sql` cu interogarea adaptată la cererea utilizatorului (interval, top N, filtre suplimentare).',
+                    'description' => 'Returnează rețeta SQL pentru un raport existent din CMS (App\\Nova\\*Report). Folosește acest tool când utilizatorul menționează unul din rapoartele CMS (Raport Comenzi, Raport Produse, Coșuri abandonate) sau dă URL-ul resursei (ex. `admin/cms/resources/sales-reports`). Tool-ul returnează: descriere, tabela sursă, formulele exacte ale metricilor, exemplu SQL parametrizat și note. APOI tu rulezi `execute_sql` cu interogarea adaptată la cererea utilizatorului (interval, top N, filtre suplimentare).',
                     'parameters'  => [
                         'type'       => 'object',
                         'properties' => [
                             'report' => [
                                 'type'        => 'string',
-                                'enum'        => ['sales_report', 'product_sales_report', 'product_history', 'abandoned_carts'],
-                                'description' => 'Cheia raportului. Acceptă și aliasuri ca `sales-reports`, `raport-comenzi`, `product-histories`, `cosuri-abandonate`.',
+                                'enum'        => ['sales_report', 'product_sales_report', 'abandoned_carts'],
+                                'description' => 'Cheia raportului. Acceptă și aliasuri ca `sales-reports`, `raport-comenzi`, `raport-produse`, `cosuri-abandonate`.',
                             ],
                         ],
                         'required'   => ['report'],

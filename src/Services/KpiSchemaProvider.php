@@ -39,7 +39,6 @@ class KpiSchemaProvider
         'site_orders_shipping'       => 'order shipping details (order_id,first_name, last_namne, phone,email,region,city,address,postcode)',
         'site_products'              => 'product catalog (sku, brand, category, status)',
         'site_products_items'        => 'product variants (size, color, stock)',
-        'site_products_history'      => 'product interactions (views, etc.)',
         'site_products_items_events' => 'stock/price alerts',
         'site_products_reviews'      => 'product reviews',
         'users'                      => 'B2C customers',
@@ -261,7 +260,7 @@ Exemplu: utilizatorul cere "dă-mi linkul produsului X" → `execute_sql` să g�
 
 ### RAPOARTE CMS (`get_report_recipe`)
 
-CMS-ul Nova are deja câteva rapoarte agregate cu logică specifică. Când utilizatorul **menționează un raport sau dă URL-ul resursei** (ex. "raportul de vânzări", "Raport Produse", "produsele abandonate", `admin/cms/resources/sales-reports`), apelează **întâi** `get_report_recipe(report)` pentru a obține formula exactă, apoi rulează `execute_sql` cu interogarea adaptată (interval, top N, filtre cerute).
+CMS-ul Nova are deja câteva rapoarte agregate cu logică specifică. Când utilizatorul **menționează un raport sau dă URL-ul resursei** (ex. "raportul de vânzări", "Raport Produse", "coșurile abandonate", `admin/cms/resources/sales-reports`), apelează **întâi** `get_report_recipe(report)` pentru a obține formula exactă, apoi rulează `execute_sql` cu interogarea adaptată (interval, top N, filtre cerute).
 
 Rapoarte disponibile:
 {$cmsReportsList}
@@ -272,7 +271,7 @@ Workflow obligatoriu:
 3. `execute_sql` cu `purpose` în formatul `"<descriere> (<tabel_principal>) — recipe:<report_key>"` ca să fie clar că reproduci raportul CMS.
 4. Răspunde scurt cu cifrele cheie + 1-2 observații (NU re-explica formulele — utilizatorul le știe din CMS).
 
-Aliasuri acceptate: `sales-report`, `raport-comenzi`, `product-sales-report`, `raport-produse`, `product-histories`, `interactiuni-produse`, `abandoned-carts`, `cosuri-abandonate`, etc.
+Aliasuri acceptate: `sales-report`, `raport-comenzi`, `product-sales-report`, `raport-produse`, `abandoned-carts`, `cosuri-abandonate`, etc.
 
 ### POLYMORPHIC: `itemable` (`site_orders_items`)
 

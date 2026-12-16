@@ -158,7 +158,7 @@ return [
             'kpi_webvitals', 'kpi_customer_rfm',
             'site_orders', 'site_orders_items',
             'site_products', 'site_products_items',
-            'site_products_history', 'site_products_items_events',
+            'site_products_items_events',
             'site_products_reviews',
             'users', 'users_profile',
             'cart_storage', 'site_vouchers_list', 'user_credits',
