@@ -29,6 +29,11 @@ class EventsController extends Controller
     /** Cea mai lungă perioadă (zile) pentru care se calculează utilizatorii distincți. */
     private const USERS_MAX_DAYS = 92;
 
+    /** De câte ori s-a întâmplat evenimentul: `purchase` are un rând pe fiecare linie a comenzii, deci se numără comenzile. */
+    private const TIMES = "IF(MAX(event_name) = 'purchase', COUNT(DISTINCT order_id), COUNT(*))";
+
+    private const TIMES_E = "IF(MAX(e.event_name) = 'purchase', COUNT(DISTINCT e.order_id), COUNT(*))";
+
     public function show(Request $request): JsonResponse
     {
         ['from' => $from, 'to' => $to, 'compare_from' => $compareFrom, 'compare_to' => $compareTo] = DateRangeRequest::parse($request);
@@ -68,6 +73,7 @@ class EventsController extends Controller
             'compare'         => ['from' => $compareFrom->toDateString(), 'to' => $compareTo->toDateString()],
             'segmented'       => $segmented,
             'users_available' => $withUsers,
+            'calculated_at'   => $segmented ? null : $this->calculatedAt($to),
             'kpis'            => [
                 'total_events' => ['current' => $totalNow, 'previous' => $totalPrev, 'delta_pct' => DateRangeRequest::delta($totalNow, $totalPrev)],
                 'event_types'  => ['current' => $current->count(), 'previous' => $previous->count(), 'delta_pct' => DateRangeRequest::delta($current->count(), $previous->count())],
@@ -96,29 +102,41 @@ class EventsController extends Controller
         $range  = [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s.v')];
         $events = fn () => KpiQuery::events(segment: true)->where('event_name', $name)->whereBetween('created_at', $range);
 
-        $byDay = $events()->selectRaw('DATE(created_at) AS day, COUNT(*) AS occurrences, COUNT(DISTINCT session_id) AS sessions')->groupBy('day')->get()->keyBy('day');
+        $byDay = $events()->selectRaw('DATE(created_at) AS day, '.self::TIMES.' AS occurrences, COUNT(DISTINCT session_id) AS sessions')->groupBy('day')->get()->keyBy('day');
         $daily = [];
         for ($day = $from->copy()->startOfDay(); $day->lte($to); $day->addDay()) {
             $key     = $day->toDateString();
             $daily[] = ['date' => $key, 'occurrences' => (int) ($byDay[$key]->occurrences ?? 0), 'sessions' => (int) ($byDay[$key]->sessions ?? 0)];
         }
 
-        $products = $events()->whereNotNull('product_id')->selectRaw('product_id, COUNT(*) AS occurrences')->groupBy('product_id')->orderByRaw('COUNT(*) DESC')->limit(10)->get();
+        $products = $events()->whereNotNull('product_id')->selectRaw('product_id, '.self::TIMES.' AS occurrences')->groupBy('product_id')->orderByDesc('occurrences')->limit(10)->get();
         $names    = ProductNames::for($products->pluck('product_id')->all());
 
         return response()->json([
             'period'     => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'event_name' => $name,
             'series'     => $daily,
-            'page_types' => $events()->selectRaw("COALESCE(page_type, '(unknown)') AS page_type, COUNT(*) AS occurrences")->groupBy('page_type')->orderByRaw('COUNT(*) DESC')->limit(10)->get()
+            'page_types' => $events()->selectRaw("COALESCE(page_type, '(unknown)') AS page_type, ".self::TIMES.' AS occurrences')->groupBy('page_type')->orderByDesc('occurrences')->limit(10)->get()
                 ->map(fn ($r): array => ['page_type' => $r->page_type, 'occurrences' => (int) $r->occurrences])->all(),
             'sources'    => KpiQuery::events('e', segment: true)->leftJoin('kpi_sessions AS s', 's.session_id', '=', 'e.session_id')
                 ->where('e.event_name', $name)->whereBetween('e.created_at', $range)
-                ->selectRaw("COALESCE(NULLIF(s.source, ''), ?) AS source, COALESCE(NULLIF(s.medium, ''), ?) AS medium, COUNT(*) AS occurrences", [Segment::DIRECT, Segment::NONE])
-                ->groupBy('source', 'medium')->orderByRaw('COUNT(*) DESC')->limit(10)->get()
+                ->selectRaw("COALESCE(NULLIF(s.source, ''), ?) AS source, COALESCE(NULLIF(s.medium, ''), ?) AS medium, ".self::TIMES_E.' AS occurrences', [Segment::DIRECT, Segment::NONE])
+                ->groupBy('source', 'medium')->orderByDesc('occurrences')->limit(10)->get()
                 ->map(fn ($r): array => ['source' => $r->source, 'medium' => $r->medium, 'occurrences' => (int) $r->occurrences])->all(),
             'products'   => $products->map(fn ($r): array => ['product_id' => (int) $r->product_id, 'product_name' => $names[$r->product_id] ?? null, 'occurrences' => (int) $r->occurrences])->all(),
         ]);
+    }
+
+    /** Ora la care s-au calculat totalurile zilei curente (rulează din oră în oră); null când perioada nu include ziua curentă. */
+    private function calculatedAt(Carbon $to): ?string
+    {
+        if (! $to->isToday()) {
+            return null;
+        }
+
+        $at = KpiDailyEvent::query()->where('date', $to->toDateString())->max('updated_at');
+
+        return $at !== null ? Carbon::parse($at)->format('H:i') : null;
     }
 
     private function validName(string $name): bool
@@ -146,7 +164,7 @@ class EventsController extends Controller
 
         return Cache::remember($key, (int) config('nova-ai-report.cache_ttl', 300), fn (): Collection => KpiQuery::events(segment: true)
             ->whereBetween('created_at', [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s.v')])
-            ->selectRaw('event_name, MAX(event_domain) AS event_domain, COUNT(*) AS occurrences, COUNT(DISTINCT session_id) AS sessions'.($withUsers ? ', COUNT(DISTINCT cookie_id) AS users' : ', 0 AS users'))
+            ->selectRaw('event_name, MAX(event_domain) AS event_domain, '.self::TIMES.' AS occurrences, COUNT(DISTINCT session_id) AS sessions'.($withUsers ? ', COUNT(DISTINCT cookie_id) AS users' : ', 0 AS users'))
             ->groupBy('event_name')->get()
             ->mapWithKeys(fn ($r): array => [$r->event_name => ['event_domain' => $r->event_domain, 'occurrences' => (int) $r->occurrences, 'sessions' => (int) $r->sessions, 'users' => (int) $r->users]]));
     }
@@ -161,7 +179,7 @@ class EventsController extends Controller
     {
         if ($raw) {
             $rows = KpiQuery::events(segment: true)->whereBetween('created_at', [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s.v')])
-                ->selectRaw('DATE(created_at) AS day, event_name, COUNT(*) AS n')->groupBy('day', 'event_name')->get();
+                ->selectRaw('DATE(created_at) AS day, event_name, '.self::TIMES.' AS n')->groupBy('day', 'event_name')->get();
         } else {
             $rows = KpiDailyEvent::query()->whereBetween('date', [$from->toDateString(), $to->toDateString()])
                 ->selectRaw('date AS day, event_name, occurrences AS n')->get();

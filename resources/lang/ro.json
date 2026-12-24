@@ -456,6 +456,7 @@
     "Domain: category": "Categorie",
     "Domain: homepage": "Prima pagină",
     "In chart": "În grafic",
+    "Today is calculated up to :time (hourly); the details of an event are live.": "Cifrele de azi sunt calculate la ora :time (se refac din oră în oră); detaliul unui eveniment arată situația de acum.",
     "Tick up to 10 events to compare them in the chart above; click a name for details.": "Bifează până la 10 evenimente ca să le compari în graficul de mai sus; apasă pe nume pentru detalii.",
     "Tick up to 10 pages to compare them in the chart above; click a name for the page detail. Users are distinct over the period; those columns are not sortable.": "Bifează până la 10 pagini ca să le compari în graficul de mai sus; apasă pe nume pentru detaliul paginii. Utilizatorii sunt distincți pe perioadă; coloanele lor nu se sortează.",
     "other currency": "altă monedă",

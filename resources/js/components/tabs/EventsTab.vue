@@ -60,7 +60,7 @@
             </Card>
 
             <Card v-if="show('event')" class="nar-panel">
-                <SectionHeading level="group" :title="t('All events')" :note="`${t('Tick up to 10 events to compare them in the chart above; click a name for details.')}${data.users_available === false ? ' ' + t('Users and per-user figures are available for periods of up to 3 months.') : ''}`" />
+                <SectionHeading level="group" :title="t('All events')" :note="`${t('Tick up to 10 events to compare them in the chart above; click a name for details.')}${data.users_available === false ? ' ' + t('Users and per-user figures are available for periods of up to 3 months.') : ''}${data.calculated_at ? ' ' + t('Today is calculated up to :time (hourly); the details of an event are live.', { time: data.calculated_at }) : ''}`" />
 
                 <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
                     <table class="w-full text-sm">

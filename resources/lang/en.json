@@ -456,6 +456,7 @@
     "Domain: category": "Category",
     "Domain: homepage": "Homepage",
     "In chart": "In chart",
+    "Today is calculated up to :time (hourly); the details of an event are live.": "Today is calculated up to :time (hourly); the details of an event are live.",
     "Tick up to 10 events to compare them in the chart above; click a name for details.": "Tick up to 10 events to compare them in the chart above; click a name for details.",
     "Tick up to 10 pages to compare them in the chart above; click a name for the page detail. Users are distinct over the period; those columns are not sortable.": "Tick up to 10 pages to compare them in the chart above; click a name for the page detail. Users are distinct over the period; those columns are not sortable.",
     "other currency": "other currency",
